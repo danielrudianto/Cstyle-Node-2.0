@@ -15,9 +15,9 @@ import { ItemTypeModel } from "../models/item-type.model";
  *     penyuntingan — memakai nama bidang yang BENAR, jadi keduanya berperilaku
  *     berbeda meski terlihat serupa.
  *
- *   - fetchAutocomplete() memberikan `{ limit: 5 }` sebagai proyeksi, bukan
- *     opsi, sehingga hasilnya tidak dibatasi dan setiap baris hanya membawa
- *     `_id`.
+ *   - (SUDAH DIPERBAIKI, 9 Sep 2026) fetchAutocomplete() dulu memberikan
+ *     `{ limit: 5 }` sebagai proyeksi — balasannya hanya _id, dropdown tipe
+ *     di aplikasi Office kosong teksnya. Kini .limit(5) sungguhan.
  */
 export class ItemTypeRepository {
   private conn: Connection;
@@ -115,10 +115,7 @@ export class ItemTypeRepository {
     }
   }
 
-  /**
-   * Autocomplete — bentuk pemanggilan find() dipertahankan persis, termasuk
-   * `{ limit: 5 }` yang sebenarnya proyeksi. Lihat catatan di atas.
-   */
+  /** Tipe barang untuk kotak pencarian; lihat catatan kelas. */
   async fetchAutocomplete(keyword: string): Promise<any[]> {
     try {
       return await this.collection
@@ -128,9 +125,9 @@ export class ItemTypeRepository {
             : {
                 isDelete: false,
                 name: { $regex: new RegExp(keyword, "i") },
-              },
-          { limit: 5 }
+              }
         )
+        .limit(5)
         .sort({ name: 1 });
     } catch (error) {
       console.error(

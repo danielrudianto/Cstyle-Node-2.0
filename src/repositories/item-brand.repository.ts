@@ -15,11 +15,10 @@ import { ItemBrandModel } from "../models/item-brand.model";
  *      pun, jadi hitungannya SELALU nol dan pemeriksaan nama ganda tidak
  *      pernah benar-benar berjalan.
  *
- *   2. fetchAutocomplete() memberikan `{ limit: 5 }` sebagai argumen KEDUA
- *      find(), dan argumen kedua itu adalah proyeksi, bukan opsi. Akibatnya
- *      hasilnya tidak dibatasi 5 baris, dan setiap baris hanya membawa `_id`
- *      karena proyeksinya meminta bidang bernama "limit". Perbaikannya adalah
- *      .limit(5), tapi itu mengubah isi balasan.
+ *   2. (SUDAH DIPERBAIKI, 9 Sep 2026) fetchAutocomplete() dulu memberikan
+ *      `{ limit: 5 }` sebagai proyeksi sehingga balasannya hanya berisi _id;
+ *      dropdown merek di aplikasi Office terbuka penuh pilihan tanpa teks.
+ *      Kini .limit(5) sungguhan.
  *
  *   3. exists() dipakai untuk dua hal berbeda — memeriksa sebelum sunting dan
  *      sebelum hapus — tapi pemanggilnya membalas dengan pesan
@@ -131,6 +130,13 @@ export class ItemBrandRepository {
    */
   async fetchAutocomplete(keyword: string): Promise<any[]> {
     try {
+      /*
+        Dulu `{ limit: 5 }` diberikan sebagai argumen kedua find() —
+        posisi PROYEKSI — sehingga setiap baris pulang hanya membawa _id,
+        tanpa name. Di aplikasi Office akibatnya dropdown merek terbuka
+        berisi pilihan-pilihan TANPA TEKS (terlihat 9 Sep 2026). Limitnya
+        kini limit sungguhan, mengikuti pola supplier.repository.
+      */
       return await this.collection
         .find(
           keyword === ""
@@ -138,9 +144,9 @@ export class ItemBrandRepository {
             : {
                 isDelete: false,
                 name: { $regex: new RegExp(keyword, "i") },
-              },
-          { limit: 5 }
+              }
         )
+        .limit(5)
         .sort({ name: 1 });
     } catch (error) {
       console.error(
