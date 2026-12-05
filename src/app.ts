@@ -44,7 +44,15 @@ export const app = express();
 
 export const redisClient = createClient();
 
-const allowedOrigins = ["http://localhost:4200", "https://app.cstyle.cloud"];
+/*
+  localhost:4200 (ng serve) hanya diizinkan di luar produksi. Di produksi,
+  halaman apa pun yang dibuka dari localhost di komputer staf bisa memanggil
+  API ini memakai token yang tersimpan di browser.
+*/
+const allowedOrigins =
+  process.env.NODE_ENV === "production"
+    ? ["https://app.cstyle.cloud"]
+    : ["http://localhost:4200", "https://app.cstyle.cloud"];
 
 const options: cors.CorsOptions = {
   origin: allowedOrigins,

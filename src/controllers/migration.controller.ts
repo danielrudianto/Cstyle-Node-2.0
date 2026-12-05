@@ -5,6 +5,7 @@ import { ItemRepository } from "../repositories/item.repository";
 import { MigrationRepository } from "../repositories/migration.repository";
 import { UserRepository } from "../repositories/user.repository";
 import LoggerHelper from "../utils/logger.helper";
+import { sqlText } from "../utils/sql-text.helper";
 
 /**
  * Lapisan HTTP untuk sinkronisasi aplikasi kasir.
@@ -24,8 +25,10 @@ import LoggerHelper from "../utils/logger.helper";
  * cukup untuk merusak perintah yang dijalankan di perangkat kasir. Bidang
  * barcode, nama pengguna, dan kode pegawai malah tidak di-escape sama sekali.
  *
- * Keduanya SUDAH ADA sebelum refactor ini dan sengaja tidak diubah di sini
- * supaya perilakunya tetap sama, tapi keduanya perlu ditutup.
+ * Yang kedua SUDAH DITUTUP (Des 2026): semua teks lewat sqlText(), yang
+ * menggandakan SEMUA tanda kutip. Yang pertama (tanpa autentikasi) masih
+ * terbuka — menutupnya butuh aplikasi kasir mengirim token, jadi menunggu
+ * rilis kasir berikutnya.
  */
 export class MigrationController {
   private userRepository: UserRepository;
@@ -75,17 +78,17 @@ export class MigrationController {
               typeID,
               mongoID
           ) VALUES(
-              '${x.reference.replace("'", "''")}',
-              '${x.description.replace("'", "''")}',
+              '${sqlText(x.reference)}',
+              '${sqlText(x.description)}',
               ${x.price},
-              '${x.barcode}',
+              '${sqlText(x.barcode)}',
               '${
                 x.itemBrandID == null
                   ? ""
-                  : x.itemBrandID.name.replace("'", "''")
+                  : sqlText(x.itemBrandID.name)
               }',
               '${
-                x.itemTypeID == null ? "" : x.itemTypeID.name.replace("'", "''")
+                x.itemTypeID == null ? "" : sqlText(x.itemTypeID.name)
               }',
               '${x.itemBrandID == null ? "" : x.itemBrandID._id}',
               '${x.itemTypeID == null ? "" : x.itemTypeID._id}',
@@ -101,9 +104,9 @@ export class MigrationController {
 
       for (const x of users) {
         commands.push(
-          `INSERT INTO user (userID, code, name) VALUES ('${x._id!}', '${
+          `INSERT INTO user (userID, code, name) VALUES ('${x._id!}', '${sqlText(
             x.code
-          }', '${x.name}');`
+          )}', '${sqlText(x.name)}');`
         );
       }
 

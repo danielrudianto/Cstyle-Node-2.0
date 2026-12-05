@@ -5,7 +5,8 @@ import { IUser } from "../interfaces/user.interface";
  *
  * Query-nya sekarang tinggal di repositories/user.repository.ts.
  *
- * PERHATIAN: `password` IKUT DIBAWA.
+ * PERHATIAN: `password` IKUT DIBAWA di objeknya (untuk login), tapi TIDAK
+ * ikut ke JSON — lihat toJSON() di bawah.
  *
  * Bidang ini berisi hash bcrypt dan sengaja dipertahankan karena beberapa
  * pemanggil memang membutuhkannya — auth.controller membandingkannya saat
@@ -42,6 +43,25 @@ export class UserModel {
     this.createdAt = data.createdAt;
     this.deletedBy = data.deletedBy;
     this.deletedAt = data.deletedAt;
+  }
+
+  /**
+   * Bentuk JSON TANPA password (Des 2026).
+   *
+   * JSON.stringify() dan res.send() memanggil toJSON(), jadi satu titik ini
+   * menutup dua kebocoran sekaligus:
+   *   - balasan API yang mengirim objek pengguna (daftar/rincian pengguna)
+   *     ikut membawa hash bcrypt ke browser;
+   *   - cache Redis `users:<id>` (sync.helper, user.controller) ikut
+   *     menyimpan hash — dan dump.rdb dari Redis itu sempat ikut ter-commit
+   *     ke repo publik.
+   *
+   * Autentikasi tidak terpengaruh: auth.controller membaca properti
+   * `password` langsung dari objek, bukan dari JSON-nya.
+   */
+  toJSON() {
+    const { password, ...rest } = this;
+    return rest;
   }
 
   static fromMap(data: any): UserModel {
