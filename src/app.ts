@@ -37,6 +37,7 @@ import cors from "cors";
 import { conn } from "./utils/database.helper";
 import { queue } from "./utils/queue.helper";
 import { runHealthChecks } from "./utils/health.helper";
+import { compressionMiddleware } from "./utils/compression.helper";
 
 export const app = express();
 
@@ -47,6 +48,9 @@ const allowedOrigins = ["http://localhost:4200", "https://app.cstyle.cloud"];
 const options: cors.CorsOptions = {
   origin: allowedOrigins,
 };
+
+// Paling depan, supaya SEMUA jawaban (termasuk galat dan /health) ikut gzip.
+app.use(compressionMiddleware);
 
 app.use(cors(options));
 
