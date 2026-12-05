@@ -34,6 +34,10 @@ buat("stock-ins", { itemID: 1, residue: 1, date: 1 });
 buat("stock-outs", { stockInID: 1 });
 buat("stock-outs", { date: 1 });
 buat("stock-outs", { itemID: 1, date: 1 });
+// billID: pembatalan nota (removeStockOut) dan replay FIFO mencari stock-out
+// per nota; tanpa indeks ini setiap pencarian memindai seluruh koleksi.
+buat("stock-outs", { billID: 1 });
+buat("stock-cards", { billID: 1 });
 buat("stock-cards", { itemID: 1, date: 1 });
 buat("stock-cards", { stockInID: 1 });
 buat("stock-cards", { deliverySlipID: 1 });
