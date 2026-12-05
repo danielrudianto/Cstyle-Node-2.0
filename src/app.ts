@@ -38,6 +38,7 @@ import { conn } from "./utils/database.helper";
 import { queue } from "./utils/queue.helper";
 import { runHealthChecks } from "./utils/health.helper";
 import { compressionMiddleware } from "./utils/compression.helper";
+import { requestTiming } from "./utils/request-timing.helper";
 
 export const app = express();
 
@@ -52,19 +53,30 @@ const options: cors.CorsOptions = {
 // Paling depan, supaya SEMUA jawaban (termasuk galat dan /health) ikut gzip.
 app.use(compressionMiddleware);
 
+// Catat permintaan di atas 1 detik — supaya "kadang lambat" punya data.
+app.use(requestTiming());
+
 app.use(cors(options));
 
 app.use("/upload", express.static(path.join(__dirname, "upload")));
 
-app.use(
-  express.json({
-    limit: "1mb",
-  })
-);
+/*
+  Batas ukuran body JSON.
+
+  Dulu ada DUA parser berurutan: 1 MB lalu 50 MB. Yang pertama selalu menang,
+  jadi batas sebenarnya 1 MB untuk SEMUA rute, dan baris 50 MB tidak pernah
+  berlaku. Akibatnya kiriman sinkron kasir yang menumpuk setelah toko offline
+  seharian (ratusan nota) bisa melewati 1 MB, ditolak 413, dan dikirim ulang
+  tiap 30 detik tanpa pernah masuk.
+
+  Sekarang: rute kasir boleh sampai 20 MB, sisanya tetap 1 MB. body-parser
+  melewati body yang sudah diurai, jadi parser kasir harus dipasang lebih dulu.
+*/
+app.use("/cashier", express.json({ limit: "20mb" }));
+app.use(express.json({ limit: "1mb" }));
 app.use(express.urlencoded({ extended: true }));
 app.use(helmet());
 
-app.use(express.json({ limit: "50mb" }));
 app.use(express.static(join(__dirname, "upload")));
 
 /*
