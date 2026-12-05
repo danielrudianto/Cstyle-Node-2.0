@@ -198,7 +198,12 @@ export class CashierController {
         for (const x of bills) {
           const member = members.find((y: any) => y.code == x.memberID);
           if (x.memberID != null && member == null) {
-            anggotaTakDikenal.push(x.name);
+            /*
+              Kode member ikut dicatat (Des 2026): tanpa itu, membereskan nota
+              yang tersangkut butuh orang di toko membuka riwayat nota di
+              kasir hanya untuk membaca satu kode.
+            */
+            anggotaTakDikenal.push(`${x.name} (member ${x.memberID})`);
             continue;
           }
 
