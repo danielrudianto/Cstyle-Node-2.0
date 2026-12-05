@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # Deploy otomatis — dijalankan timer systemd (cstyle-auto-deploy.timer) tiap
-# ~15 menit, sebagai root.
+# ~3 menit, sebagai root.
 #
 # Alurnya pull-based, sama dengan setup TerraBot:
 #
@@ -12,7 +12,7 @@
 #                   indeks, nyalakan ulang, cek /health)
 #                -> gagal di langkah mana pun: KEMBALI ke commit sebelumnya,
 #                   bangun ulang, nyalakan ulang, dan tandai commit itu supaya
-#                   tidak dicoba lagi setiap 15 menit.
+#                   tidak dicoba lagi setiap 3 menit.
 #
 # Server tidak pernah menarik `main` langsung — hanya yang sudah lolos CI.
 #

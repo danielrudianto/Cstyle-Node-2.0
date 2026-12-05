@@ -2,7 +2,7 @@
 #
 # Setiap push ke main: typecheck, uji, build. Kalau semuanya hijau, branch
 # `release` dimajukan ke commit itu. Server (scripts/auto-deploy.sh, lewat
-# timer tiap 15 menit) HANYA menarik `release` — jadi yang sampai ke produksi
+# timer tiap 3 menit) HANYA menarik `release` — jadi yang sampai ke produksi
 # selalu yang sudah lolos di sini.
 #
 # Server tidak dihubungi dari GitHub sama sekali (tidak ada SSH key di

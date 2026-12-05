@@ -1,11 +1,13 @@
 [Unit]
-Description=Cek rilis Cstyle baru tiap 15 menit
+Description=Cek rilis Cstyle baru tiap 3 menit
 
 [Timer]
 OnBootSec=5min
-OnUnitInactiveSec=15min
+# Dihitung dari SELESAINYA putaran sebelumnya, jadi deploy yang lama tidak
+# pernah ditumpuk. Putaran tanpa rilis baru hanya `git fetch` (sekejap).
+OnUnitInactiveSec=3min
 # Sebar sedikit supaya tidak bertabrakan persis dengan timer lain di server.
-RandomizedDelaySec=60
+RandomizedDelaySec=20
 
 [Install]
 WantedBy=timers.target

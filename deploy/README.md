@@ -208,11 +208,11 @@ Alurnya:
 1. Push ke `main` di GitHub.
 2. GitHub Actions (`.github/workflows/ci.yml`) menjalankan typecheck, uji, dan
    build. Kalau hijau, branch **`release`** dimajukan ke commit itu.
-3. Di server, `cstyle-auto-deploy.timer` tiap 15 menit memeriksa `release`.
+3. Di server, `cstyle-auto-deploy.timer` tiap 3 menit memeriksa `release`.
    Ada commit baru → `deploy.sh` → `/health`.
 4. Kalau gagal di langkah mana pun, server **kembali sendiri** ke commit
    sebelumnya, membangun ulang, menyalakan ulang, dan menandai commit yang
-   gagal supaya tidak dicoba lagi tiap 15 menit. Push perbaikan → dicoba lagi.
+   gagal supaya tidak dicoba lagi tiap 3 menit. Push perbaikan → dicoba lagi.
 
 Server tidak dihubungi dari GitHub; tidak ada SSH key di GitHub Secrets.
 
@@ -245,7 +245,7 @@ Sehari-hari:
 sudo journalctl -u cstyle-auto-deploy -n 50 --no-pager   # apa yang terjadi
 cat /var/lib/cstyle-deploy/last-good-commit               # versi terakhir yang sehat
 cat /var/lib/cstyle-deploy/failed-commit                  # commit yang ditolak (kalau ada)
-sudo systemctl start cstyle-auto-deploy                   # jangan tunggu 15 menit
+sudo systemctl start cstyle-auto-deploy                   # jangan tunggu 3 menit
 cd /home/danielrudianto/Cstyle-Node-2.0 && sudo ./scripts/auto-deploy.sh --ulangi-yang-gagal
 ```
 
@@ -261,8 +261,12 @@ jalan sama sekali, healthchecks.io yang mengirim peringatan.
 
 **1. Di Backblaze:**
 - Buat bucket private, misal `cstyle-backup`.
-- Lifecycle Rule bucket: *Keep prior versions for 30 days* (atau sesuai
-  kebutuhan). Retensi diatur di sini, bukan oleh skrip.
+- Lifecycle Rule bucket: pilih *Use custom lifecycle rules*, isi
+  `fileNamePrefix` kosong, `daysFromUploadingToHiding` **7**,
+  `daysFromHidingToDeleting` **1**. Backup lebih tua dari 7 hari dibuang oleh
+  B2 sendiri. (*Keep prior versions* saja TIDAK cukup: aturan itu hanya
+  membuang versi lama dari nama file yang sama, sedangkan nama file backup
+  selalu baru, jadi tidak ada yang pernah terhapus.)
 - Buat **Application Key** khusus bucket itu, izin baca + tulis, **tanpa**
   `deleteFiles`. Server yang dibobol jadi tidak bisa ikut menghapus backup.
 
