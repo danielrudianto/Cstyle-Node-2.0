@@ -1,3 +1,4 @@
+import { memberCodePattern } from "../utils/member-match.helper";
 import { Connection } from "mongoose";
 import { IFetch } from "../interfaces/fetch.interface";
 import {
@@ -145,7 +146,14 @@ export class MembershipRepository {
    * `code`, karena perangkat kasir menyimpan kode anggota, bukan ObjectId.
    */
   async fetchByCodes(codes: string[]): Promise<MembershipModel[]> {
-    const rows = await this.collection.find({ code: { $in: codes } });
+    // Selain yang persis, ambil juga kandidat yang beda huruf besar/kecil atau
+    // spasi ujung; pemilihannya diputuskan pickMember() di member-match.helper.
+    const rows = await this.collection.find({
+      $or: [
+        { code: { $in: codes } },
+        { code: { $in: codes.map((c) => memberCodePattern(c)) } },
+      ],
+    });
     return rows.map((row) => MembershipModel.fromMap(row));
   }
 

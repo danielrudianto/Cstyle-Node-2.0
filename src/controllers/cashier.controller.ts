@@ -1,3 +1,4 @@
+import { pickMember } from "../utils/member-match.helper";
 import { Request, Response } from "express";
 import moment from "moment";
 import { pilahNotaKiriman } from "../utils/bill-sync.helper";
@@ -196,7 +197,7 @@ export class CashierController {
         const modifiedBills: BillInterface[] = [];
         const anggotaTakDikenal: string[] = [];
         for (const x of bills) {
-          const member = members.find((y: any) => y.code == x.memberID);
+          const member = pickMember(x.memberID as any, members as any[]);
           if (x.memberID != null && member == null) {
             /*
               Kode member ikut dicatat (Des 2026): tanpa itu, membereskan nota
