@@ -110,6 +110,15 @@ fi
 
 git rev-parse HEAD > /dev/null 2>&1 || gagal "bukan repo git yang berisi commit"
 
+# Satu deploy dalam satu waktu — kunci yang sama dengan scripts/auto-deploy.sh.
+# Tanpa ini, deploy manual yang bertabrakan dengan timer menjalankan dua npm ci
+# sekaligus di node_modules yang sama. auto-deploy.sh sudah memegang kuncinya
+# sebelum memanggil skrip ini, jadi di sana langkah ini dilewati.
+if [[ -z "${CSTYLE_DEPLOY_LOCKED:-}" && $EUID -eq 0 ]]; then
+  exec 9> /run/cstyle-auto-deploy.lock
+  flock -n 9 || gagal "deploy otomatis sedang berjalan — tunggu, lalu ulangi"
+fi
+
 # ---------------------------------------------------------------------
 # 1. Tarik perubahan
 # ---------------------------------------------------------------------
@@ -262,23 +271,33 @@ for layanan in "$LAYANAN_API" "$LAYANAN_WORKER"; do
 done
 
 # ---------------------------------------------------------------------
-# 8. Uji hidup
+# 8. Cek kesehatan (/health)
 # ---------------------------------------------------------------------
-# Layanan yang "active" belum tentu melayani. Yang menentukan adalah ia
-# menjawab permintaan.
+# Layanan yang "active" belum tentu melayani. Yang menentukan adalah /health:
+# MongoDB, Redis, dan worker ketiganya harus "ok".
 #
-# Tanpa `-f`: aplikasi ini tidak punya endpoint kesehatan, dan akar alamatnya
-# memang menjawab 404. Yang diperiksa adalah ADANYA jawaban HTTP — kode 000
-# berarti sambungannya sendiri gagal.
+# Diulang sampai 30 detik karena worker butuh beberapa saat untuk mendaftar ke
+# antrean setelah dinyalakan ulang. Kode keluar bukan nol di sini membuat
+# scripts/auto-deploy.sh mengembalikan versi sebelumnya.
 PORTA="$(grep -E '^PORT=' .env | tail -1 | cut -d= -f2 | tr -d '"' | tr -d '\r')"
 PORTA="${PORTA:-5000}"
 
-KODE="$(curl -sS --max-time 10 -o /dev/null -w '%{http_code}' "http://127.0.0.1:${PORTA}/" || echo 000)"
-if [[ "$KODE" == "000" ]]; then
-  merah "Layanan menyala tetapi tidak menjawab di porta ${PORTA}."
-  sudo journalctl -u "$LAYANAN_API" -n 30 --no-pager
+KODE=000
+for _ in $(seq 1 15); do
+  sleep 2
+  KODE="$(curl -sS --max-time 5 -o /tmp/cstyle-health.json -w '%{http_code}' "http://127.0.0.1:${PORTA}/health" 2> /dev/null || echo 000)"
+  [[ "$KODE" == "200" ]] && break
+done
+
+if [[ "$KODE" != "200" ]]; then
+  merah "/health tidak sehat (HTTP ${KODE}):"
+  cat /tmp/cstyle-health.json 2> /dev/null && echo
+  for layanan in "$LAYANAN_API" "$LAYANAN_WORKER"; do
+    merah "--- $layanan, 20 baris terakhir:"
+    sudo journalctl -u "$layanan" -n 20 --no-pager
+  done
   exit 1
 fi
 
-hijau "API hidup di porta ${PORTA} (HTTP ${KODE})."
+hijau "API sehat di porta ${PORTA}: $(cat /tmp/cstyle-health.json)"
 hijau "Selesai."

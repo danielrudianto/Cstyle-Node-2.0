@@ -185,3 +185,140 @@ Tiga penyebab yang paling sering, berurut dari yang paling sering:
    `After=`, tetapi `After=` hanya mengatur urutan — bukan kesiapan. Kalau
    MongoDB lambat menyala, `Restart=always` akan mencobanya lagi tiap 5 detik
    sampai berhasil.
+
+## Cek kesehatan: `GET /health`
+
+```bash
+curl -s http://127.0.0.1:5000/health
+# {"ok":true,"checks":{"mongo":"ok","redis":"ok","worker":"ok"}}
+```
+
+HTTP 200 kalau ketiganya `ok`, 503 kalau ada yang `fail`/`timeout`. Worker
+ikut diperiksa karena API yang hidup tanpa worker terlihat normal sampai
+laporan HPP dibuka. Endpoint ini terbuka tanpa login dan hanya berisi status —
+tidak ada data, versi, atau pesan galat.
+
+`deploy.sh` sekarang menunggu `/health` = 200 (sampai 30 detik) sebelum
+menyatakan selesai.
+
+## Deploy otomatis (sekali pasang)
+
+Alurnya:
+
+1. Push ke `main` di GitHub.
+2. GitHub Actions (`.github/workflows/ci.yml`) menjalankan typecheck, uji, dan
+   build. Kalau hijau, branch **`release`** dimajukan ke commit itu.
+3. Di server, `cstyle-auto-deploy.timer` tiap 15 menit memeriksa `release`.
+   Ada commit baru → `deploy.sh` → `/health`.
+4. Kalau gagal di langkah mana pun, server **kembali sendiri** ke commit
+   sebelumnya, membangun ulang, menyalakan ulang, dan menandai commit yang
+   gagal supaya tidak dicoba lagi tiap 15 menit. Push perbaikan → dicoba lagi.
+
+Server tidak dihubungi dari GitHub; tidak ada SSH key di GitHub Secrets.
+
+**1. Pastikan branch `release` sudah ada di GitHub.** Dibuat oleh workflow
+pada push pertama ke `main` setelah berkas ini masuk. Cek di tab Actions
+bahwa job "Majukan branch release" hijau.
+
+**2. Pindahkan server ke branch `release`.**
+
+```bash
+cd /home/danielrudianto/Cstyle-Node-2.0
+sudo git fetch origin release
+sudo git checkout -B release --track origin/release
+sudo ./scripts/deploy.sh
+```
+
+**3. Pasang timer.**
+
+```bash
+cd /home/danielrudianto/Cstyle-Node-2.0
+sudo cp deploy/cstyle-auto-deploy.service deploy/cstyle-auto-deploy.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now cstyle-auto-deploy.timer
+systemctl list-timers cstyle-auto-deploy.timer --no-pager
+```
+
+Sehari-hari:
+
+```bash
+sudo journalctl -u cstyle-auto-deploy -n 50 --no-pager   # apa yang terjadi
+cat /var/lib/cstyle-deploy/last-good-commit               # versi terakhir yang sehat
+cat /var/lib/cstyle-deploy/failed-commit                  # commit yang ditolak (kalau ada)
+sudo systemctl start cstyle-auto-deploy                   # jangan tunggu 15 menit
+cd /home/danielrudianto/Cstyle-Node-2.0 && sudo ./scripts/auto-deploy.sh --ulangi-yang-gagal
+```
+
+`deploy.sh` manual tetap bisa dipakai seperti biasa. Keduanya memakai kunci
+yang sama, jadi deploy manual yang bertabrakan dengan timer ditolak dengan
+pesan yang jelas, bukan menjalankan dua `npm ci` sekaligus.
+
+## Backup ke Backblaze B2 (sekali pasang)
+
+Tiap malam 02:23 WIB: `mongodump` database `Cstyle` + folder `upload/`
+(gambar barang) → B2. Dipantau healthchecks.io: kalau backup gagal ATAU tidak
+jalan sama sekali, healthchecks.io yang mengirim peringatan.
+
+**1. Di Backblaze:**
+- Buat bucket private, misal `cstyle-backup`.
+- Lifecycle Rule bucket: *Keep prior versions for 30 days* (atau sesuai
+  kebutuhan). Retensi diatur di sini, bukan oleh skrip.
+- Buat **Application Key** khusus bucket itu, izin baca + tulis, **tanpa**
+  `deleteFiles`. Server yang dibobol jadi tidak bisa ikut menghapus backup.
+
+**2. Di healthchecks.io:** buat dua check:
+- `cstyle-backup` — period 1 hari, grace 2 jam.
+- `cstyle-deploy` — period 30 hari (deploy tidak terjadwal; yang penting
+  ping `/fail`-nya).
+
+**3. Di server:**
+
+```bash
+sudo apt install -y rclone
+which mongodump || echo "pasang mongodb-database-tools dulu"
+sudo mkdir -p /etc/cstyle
+sudo cp /home/danielrudianto/Cstyle-Node-2.0/deploy/ops.env.example /etc/cstyle/ops.env
+sudo chown root:root /etc/cstyle/ops.env
+sudo chmod 600 /etc/cstyle/ops.env
+sudo nano /etc/cstyle/ops.env    # isi kunci B2 dan URL healthchecks
+```
+
+**4. Coba sekali manual, lalu pasang timer.**
+
+```bash
+cd /home/danielrudianto/Cstyle-Node-2.0
+sudo ./scripts/backup.sh
+```
+
+```bash
+cd /home/danielrudianto/Cstyle-Node-2.0
+sudo cp deploy/cstyle-backup.service deploy/cstyle-backup.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now cstyle-backup.timer
+systemctl list-timers cstyle-backup.timer --no-pager
+```
+
+Memulihkan (ke database lain dulu, jangan langsung timpa `Cstyle`):
+
+```bash
+mongorestore --gzip --archive=cstyle-db-YYYYMMDD-HHMMSS.archive.gz \
+  --nsFrom='Cstyle.*' --nsTo='Cstyle_restore.*'
+```
+
+## Domain `terrabot.service.cstyle.cloud`
+
+Nama lama `service.cstyle.cloud` tetap dilayani — aplikasi kasir yang sudah
+terpasang di toko masih menembak alamat itu.
+
+1. DNS: tambah record A `terrabot.service` → IP server (sama dengan
+   `service`).
+2. nginx: lihat config yang aktif sekarang dulu,
+   `grep -rl "service.cstyle.cloud" /etc/nginx/sites-enabled/`, lalu tambahkan
+   `terrabot.service.cstyle.cloud` ke `server_name` di berkas itu. Contoh
+   lengkapnya di `deploy/nginx/cstyle-api.conf`.
+3. Sertifikat:
+   `sudo certbot --nginx -d service.cstyle.cloud -d terrabot.service.cstyle.cloud --expand`
+4. `.env`: `BASE_URL=https://terrabot.service.cstyle.cloud` — URL gambar barang
+   disusun dari nilai ini setiap kali dibaca, jadi gambar lama ikut pindah.
+5. Aplikasi kasir: ganti base URL ke alamat baru di rilis berikutnya. Setelah
+   semua toko memasang versi itu, nama lama boleh dicabut dari nginx.

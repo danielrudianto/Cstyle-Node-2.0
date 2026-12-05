@@ -34,6 +34,9 @@ import LoggerHelper from "./utils/logger.helper";
 import { LoggerType } from "./interfaces/logger.interface";
 
 import cors from "cors";
+import { conn } from "./utils/database.helper";
+import { queue } from "./utils/queue.helper";
+import { runHealthChecks } from "./utils/health.helper";
 
 export const app = express();
 
@@ -59,6 +62,27 @@ app.use(helmet());
 
 app.use(express.json({ limit: "50mb" }));
 app.use(express.static(join(__dirname, "upload")));
+
+/*
+  Tanpa login, sengaja: dipanggil deploy otomatis dari server sendiri dan dari
+  pemantau luar. Isinya hanya status ok/fail per komponen — tidak ada data,
+  versi paket, atau pesan galat.
+*/
+app.get("/health", async (_req, res) => {
+  const result = await runHealthChecks({
+    mongo: async () => {
+      if (conn.readyState !== 1 || !conn.db) return false;
+      await conn.db.admin().ping();
+      return true;
+    },
+    redis: async () => redisClient.isReady && (await redisClient.ping()) === "PONG",
+    // Worker terdaftar sebagai klien BullMQ pada antrean "queue".
+    worker: async () => (await queue.getWorkersCount()) > 0,
+  });
+
+  res.setHeader("Cache-Control", "no-store");
+  return res.status(result.ok ? 200 : 503).send(result);
+});
 
 app.use("/auth", AuthRoutes);
 app.use("/item", AuthInterceptor.intercept, ItemRoutes);

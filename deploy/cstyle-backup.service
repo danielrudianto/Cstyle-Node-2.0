@@ -1,0 +1,14 @@
+[Unit]
+Description=Backup harian Cstyle (MongoDB + upload/) ke Backblaze B2
+After=network-online.target mongod.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+ExecStart=/bin/bash /home/danielrudianto/Cstyle-Node-2.0/scripts/backup.sh
+TimeoutStartSec=1h
+Nice=15
+IOSchedulingClass=idle
+StandardOutput=journal
+StandardError=journal

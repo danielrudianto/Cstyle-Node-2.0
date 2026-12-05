@@ -1,0 +1,11 @@
+[Unit]
+Description=Backup Cstyle tiap malam
+
+[Timer]
+# 19:23 UTC = 02:23 WIB / 03:23 WITA — toko sudah tutup, kasir tidak sinkron.
+OnCalendar=*-*-* 19:23:00 UTC
+# Server mati saat jadwalnya? Jalankan begitu menyala lagi.
+Persistent=true
+
+[Install]
+WantedBy=timers.target

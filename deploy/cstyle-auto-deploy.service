@@ -1,0 +1,18 @@
+[Unit]
+Description=Cstyle auto deploy (tarik branch release, deploy, kembali bila gagal)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+# Root, karena deploy.sh menyalakan ulang layanan dan mengembalikan kepemilikan
+# berkas. Skripnya sendiri menolak jalan bila bukan root.
+User=root
+ExecStart=/bin/bash /home/danielrudianto/Cstyle-Node-2.0/scripts/auto-deploy.sh
+# npm ci + tsc + jest di VM kecil bisa beberapa menit; jangan dibunuh di tengah.
+TimeoutStartSec=20min
+# Deploy kalah prioritas dari API yang sedang melayani kasir.
+Nice=10
+IOSchedulingClass=idle
+StandardOutput=journal
+StandardError=journal

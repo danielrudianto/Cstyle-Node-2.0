@@ -1,2 +1,10 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# Skrip dan unit systemd dijalankan di server Linux: harus LF, juga saat
+# di-checkout di Windows. CRLF membuat bash gagal dengan "$'\r': command not found".
+*.sh       text eol=lf
+*.service  text eol=lf
+*.timer    text eol=lf
+*.conf     text eol=lf
+*.yml      text eol=lf

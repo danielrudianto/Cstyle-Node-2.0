@@ -1,0 +1,77 @@
+# CI + promosi rilis.
+#
+# Setiap push ke main: typecheck, uji, build. Kalau semuanya hijau, branch
+# `release` dimajukan ke commit itu. Server (scripts/auto-deploy.sh, lewat
+# timer tiap 15 menit) HANYA menarik `release` — jadi yang sampai ke produksi
+# selalu yang sudah lolos di sini.
+#
+# Server tidak dihubungi dari GitHub sama sekali (tidak ada SSH key di
+# secrets). Kalau GitHub dibobol, yang bisa dilakukan penyerang paling jauh
+# mendorong commit — yang tetap harus lolos uji, dan tetap tercatat di git.
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+# Dua push beruntun ke main: yang lama dibatalkan, yang terbaru yang dipromosikan.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Typecheck, uji, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          # Samakan dengan `node --version` di server.
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Uji
+        run: npm test -- --ci
+
+      - name: Build
+        run: |
+          npm run build
+          test -f dist/server.js || { echo "dist/server.js tidak ada"; exit 1; }
+          test -f dist/worker.js || { echo "dist/worker.js tidak ada"; exit 1; }
+
+      - name: Sintaks skrip deploy
+        run: |
+          for f in scripts/*.sh; do bash -n "$f" || exit 1; done
+
+  promote:
+    name: Majukan branch release
+    needs: verify
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # Push biasa (tanpa --force): GitHub menolak bila release tidak bisa
+      # maju lurus (fast-forward) ke commit ini. Release tidak pernah mundur
+      # dan tidak pernah ditulis ulang diam-diam.
+      - name: Push ke release
+        run: |
+          git push origin "${GITHUB_SHA}:refs/heads/release"
+          echo "release -> ${GITHUB_SHA::7}" >> "$GITHUB_STEP_SUMMARY"

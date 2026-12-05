@@ -1,0 +1,11 @@
+[Unit]
+Description=Cek rilis Cstyle baru tiap 15 menit
+
+[Timer]
+OnBootSec=5min
+OnUnitInactiveSec=15min
+# Sebar sedikit supaya tidak bertabrakan persis dengan timer lain di server.
+RandomizedDelaySec=60
+
+[Install]
+WantedBy=timers.target

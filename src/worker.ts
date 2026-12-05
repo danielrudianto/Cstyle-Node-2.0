@@ -25,6 +25,7 @@ import { StockInRepository } from "./repositories/stock-in.repository";
 import { StockOutRepository } from "./repositories/stock-out.repository";
 import { StockRepository } from "./repositories/stock.repository";
 import { UserRepository } from "./repositories/user.repository";
+import { redisClient } from "./app";
 import { StockService } from "./services/stock.service";
 import { conn } from "./utils/database.helper";
 import LoggerHelper from "./utils/logger.helper";
@@ -168,7 +169,39 @@ const workerHandler = async <T extends JobName>(job: Job<T>) => {
   return handler(job.data);
 };
 
-const worker = new Worker("queue", workerHandler as any, workerOptions);
+/*
+  redisClient (dari app.ts) dipakai createBill untuk membaca kurs poin, tapi
+  selama ini hanya server.ts yang memanggil connect(). Di proses worker
+  klien itu tidak pernah tersambung, sehingga setiap nota ber-anggota gagal
+  dengan "The client is closed" — poin tidak bertambah DAN job
+  insertStockOut-nya tidak pernah dibuat (stok & HPP tidak terpotong).
+
+  Worker baru mulai mengambil job SETELAH klien tersambung, supaya tidak ada
+  job yang sempat jalan dengan klien yang masih tertutup.
+*/
+const worker = new Worker("queue", workerHandler as any, {
+  ...workerOptions,
+  autorun: false,
+});
+
+redisClient
+  .connect()
+  .then(() => {
+    new LoggerHelper({
+      type: LoggerType.info,
+      message: "Connected with Redis Database Engine",
+      tag: "Redis",
+    }).log();
+    worker.run();
+  })
+  .catch((error) => {
+    new LoggerHelper({
+      type: LoggerType.error,
+      message: `Worker cannot start, Redis connection failed: ${error}`,
+      tag: "Redis",
+    }).log();
+    process.exit(1);
+  });
 
 worker.on("failed", (job: BullJob | undefined, err: Error) => {
   new LoggerHelper({
