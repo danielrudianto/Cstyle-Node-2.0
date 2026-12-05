@@ -1,0 +1,16 @@
+[Unit]
+Description=Cstyle auto deploy (Docker) — tarik image release, nyalakan, kembali bila gagal
+After=network-online.target docker.service
+Wants=network-online.target
+Requires=docker.service
+
+[Service]
+Type=oneshot
+User=root
+ExecStart=/bin/bash /home/danielrudianto/Cstyle-Node-2.0/scripts/auto-deploy-docker.sh
+# Tanpa build di server, satu deploy biasanya < 1 menit; batas ini untuk
+# docker pull di jaringan lambat.
+TimeoutStartSec=10min
+Nice=10
+StandardOutput=journal
+StandardError=journal

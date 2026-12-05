@@ -1,0 +1,18 @@
+# Konteks build sekecil mungkin: hanya yang dibutuhkan untuk tsc + npm ci.
+node_modules
+dist
+logs
+upload
+.env
+.env.*
+dump.rdb
+.git
+.github
+.vscode
+deploy
+tests
+coverage
+Cstyle-Node-2.0
+*.md
+migration.js
+stock.migration.js

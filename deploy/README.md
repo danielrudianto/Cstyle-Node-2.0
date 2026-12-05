@@ -326,3 +326,117 @@ terpasang di toko masih menembak alamat itu.
    disusun dari nilai ini setiap kali dibaca, jadi gambar lama ikut pindah.
 5. Aplikasi kasir: ganti base URL ke alamat baru di rilis berikutnya. Setelah
    semua toko memasang versi itu, nama lama boleh dicabut dari nginx.
+
+## Pindah ke Docker (sekali, malam hari)
+
+Setelah ini server tidak lagi membangun apa pun: image dibangun dan diuji di
+GitHub Actions (`ghcr.io/danielrudianto/cstyle-node-2.0:<sha>`), server hanya
+menarik. MongoDB dan Redis **tetap di host**; container memakai
+`network_mode: host`, jadi porta 5000 dan nginx tidak berubah.
+
+Selama perpindahan ada jeda mati sekitar 10–30 detik. Kasir tetap bisa
+berjualan; notanya menunggu di perangkat dan masuk sendiri sesudahnya.
+
+**0. Sebelumnya: replay FIFO sudah diterapkan.** Jangan dikerjakan bersamaan.
+
+**1. Pasang Docker Engine** (repo resmi Docker, bukan snap):
+
+```bash
+sudo apt-get update
+sudo apt-get install -y ca-certificates curl
+sudo install -m 0755 -d /etc/apt/keyrings
+sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+sudo chmod a+r /etc/apt/keyrings/docker.asc
+echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu $(. /etc/os-release && echo $VERSION_CODENAME) stable" | sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
+sudo apt-get update
+sudo apt-get install -y docker-ce docker-ce-cli containerd.io docker-compose-plugin
+docker --version && docker compose version
+```
+
+**2. Image harus bisa ditarik server.** Setelah push pertama yang memuat
+Dockerfile, job "Bangun image Docker" di Actions membuat package
+`cstyle-node-2.0` di GitHub. Repo ini publik dan image tidak memuat rahasia
+(`.env` tetap di server), jadi jadikan package-nya **Public**: GitHub →
+profil → Packages → cstyle-node-2.0 → Package settings → Change visibility.
+
+```bash
+cd /home/danielrudianto/Cstyle-Node-2.0
+sudo docker pull ghcr.io/danielrudianto/cstyle-node-2.0:$(git rev-parse origin/release)
+```
+
+**2b. Pastikan dari mana gambar barang dilayani.** multer menyimpan ke
+`upload/`; compose memasang folder itu di `/app/upload` dan `/app/dist/upload`.
+Kalau sekarang ada gambar di `dist/upload/` yang TIDAK ada di `upload/`,
+salin dulu supaya tidak hilang:
+
+```bash
+cd /home/danielrudianto/Cstyle-Node-2.0
+ls upload | wc -l
+ls dist/upload 2>/dev/null | wc -l
+grep -rn "upload\|5000" /etc/nginx/sites-enabled/
+```
+
+**3. Pindah.** Satu per satu, baca hasil tiap langkah:
+
+```bash
+cd /home/danielrudianto/Cstyle-Node-2.0
+sudo systemctl stop cstyle-auto-deploy.timer
+sudo git fetch origin release && sudo git merge --ff-only origin/release
+TAG=$(git rev-parse HEAD)
+sudo mkdir -p /var/lib/cstyle-deploy
+echo "$TAG" | sudo tee /var/lib/cstyle-deploy/current-tag
+```
+
+```bash
+cd /home/danielrudianto/Cstyle-Node-2.0
+sudo systemctl stop cstyle-api cstyle-worker
+sudo ./scripts/dc.sh up -d
+sleep 20
+curl -s http://127.0.0.1:5000/health
+```
+
+Harus `{"ok":true,...,"worker":"ok"}`. Kalau tidak — **kembali**:
+
+```bash
+cd /home/danielrudianto/Cstyle-Node-2.0
+sudo ./scripts/dc.sh down
+sudo systemctl start cstyle-api cstyle-worker
+```
+
+**4. Kalau sehat: matikan systemd lama, pasang auto-deploy versi Docker.**
+
+```bash
+cd /home/danielrudianto/Cstyle-Node-2.0
+sudo systemctl disable cstyle-api cstyle-worker
+sudo cp deploy/docker/cstyle-auto-deploy.service /etc/systemd/system/cstyle-auto-deploy.service
+sudo systemctl daemon-reload
+sudo systemctl start cstyle-auto-deploy.timer
+systemctl list-timers cstyle-auto-deploy.timer --no-pager
+```
+
+Unit `cstyle-api.service` dan `cstyle-worker.service` sengaja tidak dihapus:
+kalau Docker bermasalah, `sudo ./scripts/dc.sh down` lalu
+`sudo systemctl start cstyle-api cstyle-worker` mengembalikan keadaan lama
+(perlu `npm ci && npm run build` dulu bila dist/ sudah usang).
+
+### Sehari-hari di Docker
+
+```bash
+cd /home/danielrudianto/Cstyle-Node-2.0
+sudo ./scripts/dc.sh ps                        # status + health
+sudo journalctl -t cstyle-api -f               # log API (driver journald)
+sudo journalctl -t cstyle-worker -n 100        # log worker
+sudo ./scripts/dc.sh restart worker
+sudo journalctl -u cstyle-auto-deploy -n 30    # riwayat deploy
+sudo docker stats --no-stream                  # RAM/CPU per container
+```
+
+Alat sekali jalan yang butuh RAM besar (replay FIFO dll.) dijalankan dengan
+`docker run`, karena batas memori container compose terlalu kecil untuk itu:
+
+```bash
+cd /home/danielrudianto/Cstyle-Node-2.0
+sudo docker run --rm --network host --env-file .env -m 1200m \
+  ghcr.io/danielrudianto/cstyle-node-2.0:$(cat /var/lib/cstyle-deploy/current-tag) \
+  node --max-old-space-size=1024 dist/tools/replay-fifo.js --db Cstyle --penuh
+```

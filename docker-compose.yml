@@ -1,0 +1,64 @@
+# Cstyle di Docker — api + worker dari image yang sama.
+#
+# Image dibangun dan diuji di GitHub Actions lalu didorong ke GHCR; server
+# hanya menarik. Tag-nya = SHA commit, ditentukan scripts/auto-deploy-docker.sh
+# lewat variabel CSTYLE_TAG.
+#
+# MongoDB dan Redis TETAP di host. network_mode: host membuat 127.0.0.1 di
+# dalam container sama dengan 127.0.0.1 di server, jadi kode dan nginx tidak
+# perlu diubah sama sekali: API tetap di porta 5000.
+#
+# Nilai di bawah yang berasal dari variabel dibaca dari berkas .env di folder
+# ini (sama dengan .env aplikasi):
+#   CSTYLE_TAG  — tag image (diisi auto-deploy; jangan diisi tangan)
+#   APP_UID/GID — pemilik folder upload/ di host (`id -u danielrudianto`)
+
+x-common: &common
+  image: ghcr.io/danielrudianto/cstyle-node-2.0:${CSTYLE_TAG:?CSTYLE_TAG belum diisi}
+  network_mode: host
+  env_file: .env
+  environment:
+    NODE_ENV: production
+  user: "${APP_UID:-1000}:${APP_GID:-1000}"
+  restart: unless-stopped
+  # Beri waktu job FIFO yang sedang jalan untuk selesai sebelum dimatikan.
+  stop_grace_period: 30s
+  logging:
+    driver: journald
+  volumes:
+    # Gambar barang — WAJIB di host. Tanpa ini semua gambar hilang tiap deploy.
+    - ./upload:/app/upload
+    # multer MENULIS ke upload/ (folder kerja), tapi express.static MELAYANI
+    # dari dist/upload (__dirname). Di image dist/upload tidak ada, jadi folder
+    # yang sama dipasang juga di sana — hanya-baca — supaya gambar yang
+    # diunggah memang bisa dibuka lewat API.
+    - ./upload:/app/dist/upload:ro
+
+services:
+  api:
+    <<: *common
+    container_name: cstyle-api
+    command: ["node", "dist/server.js"]
+    # Dibatasi dari pengukuran: puncak 181 MB (systemd, Des 2026).
+    mem_limit: 384m
+    logging:
+      driver: journald
+      options:
+        tag: cstyle-api
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:'+(process.env.PORT||5000)+'/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  worker:
+    <<: *common
+    container_name: cstyle-worker
+    command: ["node", "dist/worker.js"]
+    # Puncak 95 MB (systemd, Des 2026).
+    mem_limit: 320m
+    logging:
+      driver: journald
+      options:
+        tag: cstyle-worker
