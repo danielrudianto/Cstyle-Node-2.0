@@ -201,3 +201,13 @@ export function totalCost(
   for (const so of stockOuts) total += so.quantity * (priceOf.get(so.stockInID) ?? 0);
   return total;
 }
+
+/**
+ * Key urutan mode penuh: tanggal dokumen, lalu jenis (0 = barang masuk,
+ * 1 = barang keluar — masuk didahulukan pada tanggal yang sama), lalu id
+ * dokumen sebagai pemecah seri. toISOString() selalu sepanjang 24 karakter
+ * dalam UTC, jadi urutan string sama dengan urutan waktu.
+ */
+export function documentKey(date: Date, kind: 0 | 1, id: string): string {
+  return `${date.toISOString()}|${kind}|${id}`;
+}

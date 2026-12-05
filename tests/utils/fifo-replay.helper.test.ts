@@ -172,3 +172,61 @@ describe("replayItem — lapisan baru yang sudah terpakai sebagian", () => {
     expect(r.residue.get("b")).toBe(0);
   });
 });
+
+describe("replay penuh — urut tanggal dokumen", () => {
+  const { documentKey } = require("../../src/utils/fifo-replay.helper");
+  const tgl = (s: string) => new Date(s);
+  const masuk = (id: string, date: string, qty: number, price: number): ReplayStockIn => ({
+    id,
+    key: documentKey(tgl(date), 0, id),
+    date: tgl(date),
+    quantity: qty,
+    price,
+    residueStart: qty,
+  });
+  const nota = (id: string, date: string, qty: number): ReplayDemand => ({
+    key: documentKey(tgl(date), 1, id),
+    date: tgl(date),
+    quantity: qty,
+    billID: id,
+    invoiceID: null,
+    adjustmentEventID: null,
+    storeID: null,
+  });
+
+  it("barang masuk pada tanggal yang sama tersedia untuk nota hari itu", () => {
+    const r = replayItem(
+      [masuk("gr1", "2024-03-01T00:00:00Z", 5, 100)],
+      [nota("n1", "2024-03-01T00:00:00Z", 2)],
+      ""
+    );
+    expect(r.stockOuts).toEqual([expect.objectContaining({ stockInID: "gr1", quantity: 2 })]);
+  });
+
+  it("jumlah keluar mengikuti isi dokumen — bukan angka 2 dari migrasi lama", () => {
+    // Migrasi Des 2024 mencatat setiap baris yang cukup dari satu lapisan
+    // sebagai 2 unit. Replay penuh membaca jumlah dari nota, jadi 1 tetap 1
+    // dan 5 tetap 5.
+    const r = replayItem(
+      [masuk("gr1", "2024-01-01T00:00:00Z", 100, 100)],
+      [nota("n1", "2024-02-01T00:00:00Z", 1), nota("n2", "2024-02-02T00:00:00Z", 5)],
+      ""
+    );
+    expect(r.stockOuts.map((s) => [s.billID, s.quantity])).toEqual([
+      ["n1", 1],
+      ["n2", 5],
+    ]);
+    expect(r.residue.get("gr1")).toBe(94);
+  });
+
+  it("penerimaan barang bertanggal mundur ikut dipakai sesuai tanggalnya", () => {
+    // Dicatat belakangan tapi bertanggal 1 Feb: nota 10 Feb memakainya.
+    const r = replayItem(
+      [masuk("lama", "2024-01-01T00:00:00Z", 1, 100), masuk("susulan", "2024-02-01T00:00:00Z", 5, 90)],
+      [nota("n1", "2024-01-05T00:00:00Z", 1), nota("n2", "2024-02-10T00:00:00Z", 2)],
+      ""
+    );
+    expect(r.stockOuts.find((s) => s.billID === "n2")).toMatchObject({ stockInID: "susulan", quantity: 2 });
+    expect(r.shortages).toHaveLength(0);
+  });
+});
