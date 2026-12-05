@@ -36,9 +36,15 @@ COPY --from=build /app/dist ./dist
 COPY package.json ./
 COPY scripts/create-indexes.js ./scripts/create-indexes.js
 
-# Proses berjalan sebagai pengguna biasa, bukan root. upload/ dan logs/
-# disiapkan di sini; upload/ ditimpa volume dari host (lihat compose).
-RUN mkdir -p upload logs && chown -R node:node /app
+# Proses berjalan sebagai pengguna biasa, bukan root — tapi BUKAN selalu
+# uid `node` (1000): compose menjalankannya sebagai pemilik folder di host
+# (danielrudianto = uid 1001 di server), supaya upload/ bisa ditulis.
+#
+# Karena itu logs/ dibuat bisa ditulis siapa pun (1777, seperti /tmp). Tanpa
+# ini @ptkdev/logger gagal membuka ./logs/debug.log dengan EACCES dan proses
+# langsung mati — kejadian pertama kali pindah ke Docker, 5 Des 2026.
+# Di server, logs/ dan upload/ ditimpa volume dari host (lihat compose).
+RUN mkdir -p upload logs && chown -R node:node /app && chmod 1777 logs
 USER node
 
 # Bawaan: API. Worker menimpanya lewat `command` di docker-compose.yml.

@@ -33,6 +33,9 @@ x-common: &common
     # yang sama dipasang juga di sana — hanya-baca — supaya gambar yang
     # diunggah memang bisa dibuka lewat API.
     - ./upload:/app/dist/upload:ro
+    # Log berkas aplikasi (@ptkdev/logger) tetap di folder yang sama seperti
+    # zaman systemd, milik danielrudianto. Isinya juga sampai ke journald.
+    - ./logs:/app/logs
 
 services:
   api:
