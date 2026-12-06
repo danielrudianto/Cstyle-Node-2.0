@@ -17,7 +17,11 @@ export interface Membership {
 
 const MembershipSchema = new Schema({
   name: { type: String, required: true, trim: true },
-  code: { type: String, required: true, unique: true },
+  /*
+    Bukan unique: data nyata memuat kode kembar (lihat database.helper,
+    autoIndex). Indeks biasa {code: 1} dipasang scripts/create-indexes.js.
+  */
+  code: { type: String, required: true },
   phoneNumber: { type: String, required: false, default: null },
   email: { type: String, required: false, default: null },
   nationality: {

@@ -118,6 +118,19 @@ export function connectionFactory(): Connection {
   connection = mongoose.createConnection(MONGO_URL, {
     dbName: DB_NAME,
     autoCreate: true,
+    /*
+      Indeks TIDAK dibuat Mongoose saat aplikasi menyala (Des 2026).
+
+      Dengan autoIndex bawaan, setiap API/worker menyala Mongoose mencoba
+      membuat indeks unik memberships.code — dan SELALU gagal, karena kode
+      member kembar memang ada (C137, R1152, ...). Log MongoDB mencatat 4.620
+      percobaan gagal, rata-rata 1,9 detik masing-masing, sambil mengunci
+      koleksi memberships tepat saat kasir sinkron.
+
+      Satu-satunya sumber indeks sekarang scripts/create-indexes.js, yang
+      dijalankan setiap deploy.
+    */
+    autoIndex: false,
   });
 
   registerCollections(connection);

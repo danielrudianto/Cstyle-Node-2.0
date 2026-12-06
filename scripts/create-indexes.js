@@ -57,6 +57,9 @@ buat("bills", { storeID: 1, date: -1 });
 buat("bills", { isHidden: 1, storeID: 1, date: -1 });
 buat("bills", { storeID: 1, isDelete: 1, createdAt: -1 });
 buat("bills", { isDelete: 1, memberID: 1, date: -1 });
+// Laporan lintas toko (tanpa storeID): rata-rata 953 ms, 11.125x di log
+// lama, COLLSCAN 190 ribu nota tiap kali.
+buat("bills", { isDelete: 1, date: -1 });
 
 print("");
 print("=== dokumen penjualan dan pembelian ===");
@@ -83,6 +86,9 @@ buat("items", { barcode: 1 });
 buat("customers", { isDelete: 1, name: 1 });
 buat("suppliers", { isDelete: 1, name: 1 });
 buat("memberships", { storeID: 1, createdAt: -1 });
+// Setiap sinkron nota member mencari per kode (5.722x COLLSCAN di log lama).
+// Sengaja TIDAK unique — kode kembar ada di data.
+buat("memberships", { code: 1 });
 buat("itembrands", { isDelete: 1, name: 1 });
 buat("itemtypes", { isDelete: 1, name: 1 });
 buat("users", { isActive: 1, accessLevel: 1 });
