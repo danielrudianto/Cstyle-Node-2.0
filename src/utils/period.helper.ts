@@ -51,3 +51,26 @@ export function monthRange(month: number, year: number) {
 export function monthFilter(field: string, month: number, year: number) {
   return { [field]: monthRange(month, year) };
 }
+
+/**
+ * Tengah malam hari ini (dikurangi `daysAgo` hari) menurut zona waktu toko,
+ * dalam bentuk yang dipakai kolom `date` nota: pukul 00:00 UTC pada tanggal
+ * lokal itu.
+ *
+ * Dipakai papan status (Des 2026). Kode lama memakai `new Date()` — jam
+ * SEKARANG — sehingga "penjualan hari ini" melewatkan nota hari ini yang
+ * tanggalnya tersimpan pukul 00:00.
+ */
+export const STORE_TIME_ZONE = "Asia/Makassar";
+
+export function localDayStart(daysAgo: number = 0, now: Date = new Date()): Date {
+  const tanggal = new Intl.DateTimeFormat("en-CA", {
+    timeZone: STORE_TIME_ZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(now); // "YYYY-MM-DD"
+  const d = new Date(`${tanggal}T00:00:00.000Z`);
+  d.setUTCDate(d.getUTCDate() - daysAgo);
+  return d;
+}

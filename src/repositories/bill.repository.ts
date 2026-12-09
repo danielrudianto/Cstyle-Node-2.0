@@ -7,7 +7,7 @@ import {
   IStoreBillFetch,
 } from "../interfaces/bill.interface";
 import { BillModel } from "../models/bill.model";
-import { monthFilter } from "../utils/period.helper";
+import { localDayStart, monthFilter } from "../utils/period.helper";
 
 /**
  * Semua akses database untuk nota kasir.
@@ -37,17 +37,8 @@ import { monthFilter } from "../utils/period.helper";
  * utils/bill-sync.helper.ts, dan pemakainya di cashier.controller.ts.
  * ============================================================
  *
- * CACAT LAIN YANG DIPERTAHANKAN.
- *
- *   - fetchStatus() mengembalikan angka HARIAN dua kali. Agregat pertama dan
- *     kedua identik — keduanya memakai `todayDate` — sementara `weekDate`
- *     dihitung lalu tidak pernah dipakai. Jadi "penjualan mingguan" pada
- *     papan status sebenarnya angka harian.
- *
- *   - Masih pada fetchStatus(): `todayDate` adalah waktu SEKARANG, bukan
- *     tengah malam, jadi penyaring `date >= todayDate` melewatkan nota hari
- *     ini yang tanggalnya tersimpan sebagai tengah malam. Dan `monthDate`
- *     mundur 300 hari, bukan 30.
+ * Cacat papan status (fetchStatus) yang dulu dipertahankan di sini sudah
+ * diperbaiki Des 2026 — lihat komentar pada fungsinya.
  */
 export class BillRepository {
   private conn: Connection;
@@ -203,26 +194,17 @@ export class BillRepository {
   /**
    * Angka penjualan untuk papan status: harian, mingguan, dua mingguan, bulanan.
    *
-   * PERHATIAN: nilai kedua memakai tanggal yang SAMA dengan yang pertama —
-   * itu cacat kode lama yang dipertahankan, sehingga "mingguan" sebenarnya
-   * mengulang angka harian. `weekDate` dihitung tapi tidak dipakai, persis
-   * seperti sebelumnya. Dan `monthDate` mundur 300 hari, bukan 30.
+   * Diperbaiki Des 2026 (disetujui Daniel). Kode lama: "mingguan" memakai
+   * tanggal yang sama dengan "harian", "bulanan" mundur 300 hari, dan "harian"
+   * dihitung dari jam sekarang sehingga nota hari ini (tanggal 00:00) tidak
+   * ikut. Rentang 300 hari itu juga yang membuat dashboard lambat.
    */
   fetchStatus() {
-    const todayDate = new Date();
-    const weekDate = new Date();
-    const biweekDate = new Date();
-    const monthDate = new Date();
-
-    weekDate.setDate(todayDate.getDate() - 7);
-    biweekDate.setDate(todayDate.getDate() - 14);
-    monthDate.setDate(todayDate.getDate() - 300);
-
     return Promise.all([
-      this.sumSince(new Date(todayDate)),
-      this.sumSince(new Date(todayDate)),
-      this.sumSince(new Date(biweekDate)),
-      this.sumSince(new Date(monthDate)),
+      this.sumSince(localDayStart(0)),
+      this.sumSince(localDayStart(6)),
+      this.sumSince(localDayStart(13)),
+      this.sumSince(localDayStart(29)),
     ]);
   }
 

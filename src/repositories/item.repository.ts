@@ -9,6 +9,7 @@ import {
   IItemUpdatePrice,
 } from "../interfaces/item.interface";
 import { ItemModel } from "../models/item.model";
+import { localDayStart } from "../utils/period.helper";
 
 /**
  * Semua akses database untuk barang.
@@ -37,8 +38,8 @@ import { ItemModel } from "../models/item.model";
  *   5. isReferenceTaken() saat penyuntingan tidak menyaring `isDelete`, jadi
  *      barang yang sudah dihapus tetap memblokir pemakaian ulang referensinya.
  *
- *   6. fetchPopular() mundur 30 x 270 hari — sekitar 22 tahun — sehingga
- *      "populer" praktis berarti sepanjang sejarah data.
+ *   6. (Diperbaiki Des 2026) fetchPopular() dulu mundur 30 x 270 hari;
+ *      sekarang 30 hari terakhir.
  */
 export class ItemRepository {
   private conn: Connection;
@@ -221,8 +222,13 @@ export class ItemRepository {
 
   /** Sepuluh barang terlaris dari nota kasir dan dari packing list. */
   fetchPopular() {
-    const currentDate = new Date();
-    currentDate.setDate(currentDate.getDate() - 30 * 270);
+    /*
+      30 hari terakhir (Des 2026). Kode lama mundur 30 x 270 hari — sekitar
+      22 tahun — sehingga setiap kali dashboard dibuka SELURUH nota dan packing
+      list sejak 2023 dibongkar per barang. Itulah sebab utama GET /status
+      memakan 2–6 detik.
+    */
+    const currentDate = localDayStart(29);
 
     const pipeline = (collection: string) =>
       this.conn.model(collection).aggregate([
