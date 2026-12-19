@@ -52,6 +52,22 @@
     Setelah itu jalankan mode TERAPKAN sekali lagi: member yang tersisa
     dengan kode huruf kecil jadi masuk kelompok A dan ikut dirapikan.
 
+    Rapikan kelompok B2 (kode dengan tambahan teks). Lihat rencana dulu:
+
+      mongosh Cstyle --quiet --eval "var RAPIKAN_TEKS = true" --file scripts/member-codes.js | grep -E "^(UBAH|TUKAR|MANUAL|Rencana B2)"
+
+    lalu terapkan:
+
+      mongosh Cstyle --quiet --eval "var RAPIKAN_TEKS = true; var YAKIN = true" --file scripts/member-codes.js | grep -E "^(DIUBAH|BATAL|Selesai B2)"
+
+    Aturannya:
+      - "R 1138" -> "R1138", "R1152 NEW" / "R1806 ( BARU )" / "R985 (RENEWAL)"
+        / "R1151 ANTHONY" -> kode depannya saja.
+      - Kode dan nama tertukar ("MEILDY YUDHIANTO" / nama "R1134 NEW") ->
+        ditukar balik.
+      - MANUAL (tidak disentuh): dua kode dalam satu ("K1099 / S202"),
+        tanpa kode sama sekali, atau kode hasilnya sudah dipakai member lain.
+
   AMAN DIULANG: setelah diterapkan, kelompok A kosong pada jalan berikutnya.
   Aman saat aplikasi hidup: hanya field `code` yang diubah, satu dokumen sekali.
 */
@@ -264,6 +280,81 @@ if (hapusKembar) {
     });
     print("");
     print("Selesai: " + n + " member kembar dihapus.");
+  }
+  print("");
+}
+
+/* ------------------------------------------------------------------ */
+/* Rapikan kelompok B2.                                                */
+/* ------------------------------------------------------------------ */
+
+const rapikanTeks = typeof RAPIKAN_TEKS !== "undefined" && RAPIKAN_TEKS === true;
+
+if (rapikanTeks) {
+  /* Huruf seri 1-2 + angka, boleh dipisah spasi, sisanya teks bebas. */
+  const POLA = /^([A-Z]{1,2})\s*(\d{1,5})(?:[\s(].*)?$/;
+  const ambilKode = (teks) => {
+    const t = rapikan(teks);
+    if (t.indexOf("/") >= 0) return null;
+    const m = t.match(POLA);
+    return m ? m[1] + m[2] : null;
+  };
+
+  const rencanaB2 = [];
+  const dipakai = {};
+  Object.keys(grup).forEach((k) => (dipakai[k] = true));
+
+  kotor.forEach((g) => {
+    const m = g.isi[0];
+    let baru = ambilKode(m.code);
+    let namaBaru = null;
+
+    if (!baru && !/\d/.test(m.code)) {
+      /* Kode tanpa angka sama sekali: mungkin tertukar dengan nama. */
+      const dariNama = ambilKode(m.name);
+      if (dariNama) {
+        baru = dariNama;
+        namaBaru = String(m.code).trim();
+      }
+    }
+
+    if (!baru) {
+      print('MANUAL ' + m._id + '  "' + m.code + '"  ' + JSON.stringify(m.name || "") + "  (tidak bisa dibaca otomatis)");
+      return;
+    }
+    if (dipakai[baru]) {
+      print('MANUAL ' + m._id + '  "' + m.code + '" -> "' + baru + '" sudah dipakai member lain  ' + JSON.stringify(m.name || ""));
+      return;
+    }
+    dipakai[baru] = true;
+    rencanaB2.push({ m: m, baru: baru, namaBaru: namaBaru });
+    if (namaBaru) {
+      print('TUKAR  ' + m._id + '  kode "' + m.code + '" -> "' + baru + '",  nama ' + JSON.stringify(m.name || "") + " -> " + JSON.stringify(namaBaru));
+    } else {
+      print('UBAH   ' + m._id + '  "' + m.code + '" -> "' + baru + '"  ' + JSON.stringify(m.name || ""));
+    }
+  });
+
+  print("");
+  print("Rencana B2: rapikan " + rencanaB2.length + " dari " + kotor.length + "; sisanya MANUAL.");
+
+  if (!yakin) {
+    print("Belum ada yang diubah. Tambahkan  var YAKIN = true  untuk menjalankan.");
+  } else {
+    let n = 0;
+    rencanaB2.forEach((x) => {
+      const set = { code: x.baru };
+      if (x.namaBaru) set.name = x.namaBaru;
+      const r = db.memberships.updateOne({ _id: x.m._id, code: x.m.code }, { $set: set });
+      if (r.modifiedCount === 1) {
+        n++;
+        print('DIUBAH ' + x.m._id + '  "' + x.m.code + '" -> "' + x.baru + '"' + (x.namaBaru ? "  nama -> " + JSON.stringify(x.namaBaru) : ""));
+      } else {
+        print("BATAL  " + x.m._id + "  sudah berubah sejak dibaca");
+      }
+    });
+    print("");
+    print("Selesai B2: " + n + " kode dirapikan.");
   }
   print("");
 }
