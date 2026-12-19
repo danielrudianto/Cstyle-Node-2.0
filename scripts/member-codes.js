@@ -31,6 +31,27 @@
 
       mongosh Cstyle --quiet --eval "var TERAPKAN = true" --file scripts/member-codes.js
 
+    Buang member kembar di kelompok B1 (keputusan Daniel, 19 Des 2026:
+    "hapus aja"). Pertama lihat rencananya — TIDAK ada yang dihapus:
+
+      mongosh Cstyle --quiet --eval "var HAPUS_KEMBAR = true" --file scripts/member-codes.js | grep -E "^(SIMPAN|HAPUS|LEWATI|Rencana)"
+
+    Kalau rencananya sudah benar, hapus sungguhan (backup dulu!):
+
+      mongosh Cstyle --quiet --eval "var HAPUS_KEMBAR = true; var YAKIN = true" --file scripts/member-codes.js | grep -E "^(DIHAPUS|BATAL|Selesai)"
+
+    Aturan per kode kembar:
+      - Yang DISIMPAN: member yang punya nota. Kalau tidak ada yang punya
+        nota: poin terbanyak, lalu yang kodenya sudah rapi (huruf besar,
+        tanpa spasi), lalu yang terdaftar paling akhir.
+      - Yang DIHAPUS: sisanya, HANYA kalau nota = 0 dan poin = 0.
+      - Kode yang notanya tersebar di 2 member atau lebih, atau duplikatnya
+        punya poin, DILEWATI dan dicetak — itu harus dilihat manusia.
+    Nota tidak terpengaruh: yang dihapus hanya member tanpa nota satu pun,
+    dan jumlah notanya diperiksa ulang tepat sebelum menghapus.
+    Setelah itu jalankan mode TERAPKAN sekali lagi: member yang tersisa
+    dengan kode huruf kecil jadi masuk kelompok A dan ikut dirapikan.
+
   AMAN DIULANG: setelah diterapkan, kelompok A kosong pada jalan berikutnya.
   Aman saat aplikasi hidup: hanya field `code` yang diubah, satu dokumen sekali.
 */
@@ -167,3 +188,82 @@ if (!terapkan) {
   print("Selesai: " + n + " kode dirapikan. Kelompok B tidak disentuh.");
 }
 print("");
+
+/* ------------------------------------------------------------------ */
+/* Buang member kembar (kelompok B1).                                  */
+/* ------------------------------------------------------------------ */
+
+const hapusKembar = typeof HAPUS_KEMBAR !== "undefined" && HAPUS_KEMBAR === true;
+const yakin = typeof YAKIN !== "undefined" && YAKIN === true;
+
+if (hapusKembar) {
+  const nNota = (m) => (statNota[m._id.toString()] ? statNota[m._id.toString()].n : 0);
+  const waktu = (m) => (m.createdAt ? new Date(m.createdAt).getTime() : 0);
+  const rencana = [];
+  let dilewati = 0;
+
+  tabrakan
+    .sort((a, b) => (a.kode < b.kode ? -1 : 1))
+    .forEach((g) => {
+      const berNota = g.isi.filter((m) => nNota(m) > 0);
+      if (berNota.length > 1) {
+        dilewati++;
+        print("LEWATI " + g.kode + "  nota tersebar di " + berNota.length + " member  [" + g.pola + "]");
+        return;
+      }
+
+      let simpan;
+      if (berNota.length === 1) {
+        simpan = berNota[0];
+      } else {
+        simpan = g.isi.slice().sort((a, b) => {
+          if ((b.points || 0) !== (a.points || 0)) return (b.points || 0) - (a.points || 0);
+          const rapiA = a.code === g.kode ? 1 : 0;
+          const rapiB = b.code === g.kode ? 1 : 0;
+          if (rapiA !== rapiB) return rapiB - rapiA;
+          return waktu(b) - waktu(a);
+        })[0];
+      }
+
+      const sisanya = g.isi.filter((m) => m !== simpan);
+      const berPoin = sisanya.filter((m) => (m.points || 0) > 0);
+      if (berPoin.length > 0) {
+        dilewati++;
+        print("LEWATI " + g.kode + "  duplikat punya poin  [" + g.pola + "]");
+        return;
+      }
+
+      print("SIMPAN " + simpan._id + '  "' + simpan.code + '"  ' + JSON.stringify(simpan.name || "") + "  nota=" + nNota(simpan) + "  [" + g.pola + "]");
+      sisanya.forEach((m) => {
+        print("HAPUS  " + m._id + '  "' + m.code + '"  ' + JSON.stringify(m.name || "") + "  telp=" + (m.phoneNumber || "-"));
+        rencana.push(m);
+      });
+    });
+
+  print("");
+  print("Rencana: hapus " + rencana.length + " member dari " + (tabrakan.length - dilewati) + " kode kembar; " + dilewati + " kode dilewati.");
+
+  if (!yakin) {
+    print("Belum ada yang dihapus. Tambahkan  var YAKIN = true  untuk menjalankan.");
+  } else {
+    let n = 0;
+    rencana.forEach((m) => {
+      /* Periksa ulang: kalau sejak dibaca tadi ada nota masuk atas member ini, jangan dihapus. */
+      const notaKini = db.bills.countDocuments({ memberID: m._id });
+      if (notaKini > 0) {
+        print("BATAL  " + m._id + "  ternyata punya " + notaKini + " nota");
+        return;
+      }
+      const r = db.memberships.deleteOne({ _id: m._id, code: m.code, points: { $in: [0, null] } });
+      if (r.deletedCount === 1) {
+        n++;
+        print('DIHAPUS ' + m._id + '  "' + m.code + '"  ' + JSON.stringify(m.name || ""));
+      } else {
+        print("BATAL  " + m._id + "  sudah berubah sejak dibaca");
+      }
+    });
+    print("");
+    print("Selesai: " + n + " member kembar dihapus.");
+  }
+  print("");
+}
