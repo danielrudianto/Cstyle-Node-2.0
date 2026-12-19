@@ -40,7 +40,7 @@ const rapikan = (c) => String(c == null ? "" : c).trim().toUpperCase();
 const BERSIH = /^[A-Z0-9-]+$/;
 
 const members = db.memberships
-  .find({}, { code: 1, name: 1, phoneNumber: 1, createdAt: 1, storeID: 1 })
+  .find({}, { code: 1, name: 1, phoneNumber: 1, createdAt: 1, storeID: 1, points: 1 })
   .toArray();
 
 /* Kelompokkan per kode yang sudah dirapikan. */
@@ -91,6 +91,7 @@ const baris = (m) => {
     "  nama=" + JSON.stringify(m.name || "") +
     "  telp=" + (m.phoneNumber || "-") +
     "  daftar=" + tgl(m.createdAt) +
+    "  poin=" + (m.points || 0) +
     "  nota=" + (s ? s.n : 0) +
     "  terakhir=" + (s ? tgl(s.terakhir) : "-")
   );
@@ -102,12 +103,42 @@ print("");
 print("=== A. AMAN DIRAPIKAN OTOMATIS: " + amanA.length + " ===");
 amanA.forEach((x) => print('    ' + x.m._id + '  "' + x.m.code + '" -> "' + x.baru + '"'));
 
+/*
+  Pola kelompok B1, supaya 300-an kode tidak perlu dibaca satu per satu:
+    ORANG SAMA  — semua member di kode itu punya telepon sama (9 digit
+                  terakhir) atau nama sama (tak peka huruf). Biasanya kasir
+                  mendaftarkan ulang orang yang sama.
+    ORANG BEDA  — kode yang sama diberikan ke orang lain.
+  Dipecah lagi menurut berapa member yang punya nota.
+*/
+const telp = (t) => String(t || "").replace(/\D/g, "").slice(-9);
+const nama = (n) => String(n || "").trim().toUpperCase().replace(/\s+/g, " ");
+const punyaNota = (m) => !!statNota[m._id.toString()];
+const pola = (g) => {
+  const t0 = telp(g.isi[0].phoneNumber);
+  const n0 = nama(g.isi[0].name);
+  const samaTelp = t0.length >= 7 && g.isi.every((m) => telp(m.phoneNumber) === t0);
+  const samaNama = n0 !== "" && g.isi.every((m) => nama(m.name) === n0);
+  const nNota = g.isi.filter(punyaNota).length;
+  return (samaTelp || samaNama ? "ORANG SAMA" : "ORANG BEDA") +
+    (nNota === 0 ? ", tanpa nota" : nNota === 1 ? ", nota di 1 member" : ", nota di " + nNota + " member");
+};
+
+const ringkas = {};
+tabrakan.forEach((g) => {
+  g.pola = pola(g);
+  ringkas[g.pola] = (ringkas[g.pola] || 0) + 1;
+});
+
 print("");
 print("=== B1. KODE DIPAKAI LEBIH DARI SATU MEMBER: " + tabrakan.length + " kode ===");
+print("  Ringkasan pola:");
+Object.keys(ringkas).sort().forEach((k) => print("    " + k + ": " + ringkas[k]));
+print("");
 tabrakan
-  .sort((a, b) => (a.kode < b.kode ? -1 : 1))
+  .sort((a, b) => (a.pola + a.kode < b.pola + b.kode ? -1 : 1))
   .forEach((g) => {
-    print("  " + g.kode + "  (" + g.isi.length + " member)");
+    print("  " + g.kode + "  (" + g.isi.length + " member)  [" + g.pola + "]");
     g.isi.forEach((m) => print(baris(m)));
   });
 
