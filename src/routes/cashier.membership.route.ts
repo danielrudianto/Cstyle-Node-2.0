@@ -24,14 +24,17 @@ router.get(
 );
 
 /*
-  TANPA AUTENTIKASI SAMA SEKALI — sama seperti sebelumnya.
+  MASIH TERBUKA, TAPI SEKARANG DIAMATI (Des 2026).
 
-  "/cashier" dipasang di app.ts tanpa interceptor, dan route ini tidak memasang
-  AuthInterceptor sendiri. Jadi siapa pun yang bisa menjangkau server ini bisa
-  membaca seluruh daftar anggota, termasuk nomor telepon dan surel mereka.
-  Dipertahankan supaya refactor ini tidak mengubah perilaku, tapi ini lubang
-  yang perlu ditutup.
+  "/cashier" dipasang di app.ts tanpa interceptor, dan route ini dulu tidak
+  memasang apa pun: siapa pun bisa membaca seluruh daftar anggota, termasuk
+  nomor telepon dan surel. Sama seperti /migration, diukur dulu apakah kasir
+  mengirim kode toko ke sini; menolak baru kalau CASHIER_AUTH_ENFORCE=1.
 */
-router.get("/", membershipController.fetch);
+router.get(
+  "/",
+  AuthInterceptor.observe("GET /cashier/membership"),
+  membershipController.fetch
+);
 
 export default router;

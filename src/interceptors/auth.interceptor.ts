@@ -4,6 +4,7 @@ import { redisClient } from "../app";
 import { StoreRepository } from "../repositories/store.repository";
 import { UserRepository } from "../repositories/user.repository";
 import { conn } from "../utils/database.helper";
+import { observeCashierAuth } from "../utils/cashier-auth-observe.helper";
 
 const storeRepository = new StoreRepository(conn);
 const userRepository = new UserRepository(conn);
@@ -178,6 +179,24 @@ class AuthInterceptor {
       return res.status(401).send("Token unrecognized.");
     }
   };
+
+  /**
+   * Pengamat untuk endpoint kasir yang masih terbuka (lihat
+   * utils/cashier-auth-observe.helper.ts). Bawaannya hanya MENCATAT;
+   * menolak baru kalau CASHIER_AUTH_ENFORCE=1.
+   */
+  static observe = (label: string) =>
+    observeCashierAuth(label, {
+      verifyToken: (token) => {
+        try {
+          JWT.verify(token, process.env.AUTHORIZATION_KEY!);
+          return true;
+        } catch {
+          return false;
+        }
+      },
+      storeExists: async (uid) => !!(await storeRepository.fetchActiveByCode(uid)),
+    });
 }
 
 export default AuthInterceptor;

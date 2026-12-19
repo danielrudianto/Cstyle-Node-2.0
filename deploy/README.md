@@ -309,6 +309,36 @@ mongorestore --gzip --archive=cstyle-db-YYYYMMDD-HHMMSS.archive.gz \
   --nsFrom='Cstyle.*' --nsTo='Cstyle_restore.*'
 ```
 
+## Endpoint kasir yang masih terbuka (`/migration`, `GET /cashier/membership`)
+
+Dua endpoint ini dulu bisa dibaca siapa pun: `/migration` memberi seluruh
+katalog dan daftar pengguna, `GET /cashier/membership` seluruh member beserta
+telepon dan surel. Belum ditutup langsung karena belum pasti aplikasi kasir
+mengirim header `store` ke sana. Sekarang keduanya **diamati**: permintaan
+tetap lolos, tapi tiap jam ditulis ringkasannya.
+
+Lihat hasilnya setelah 2–3 hari:
+
+```bash
+sudo journalctl -t cstyle-api --since "-3 days" --no-pager | grep "Auth-observe" | tail -40
+```
+
+- `none=0` dan `store>0` → kasir sudah mengirim kode toko. Tutup dengan
+  menambah `CASHIER_AUTH_ENFORCE=1` ke `.env`, lalu
+  `cd /home/danielrudianto/Cstyle-Node-2.0 && sudo docker compose up -d`.
+- `none>0` dengan user-agent `Dart/...` → kasir memang tidak mengirim kode
+  toko ke endpoint itu. Tunggu rilis kasir yang mengirimnya, baru nyalakan.
+
+Kalau setelah dinyalakan ada kasir yang tidak bisa sinkron, hapus baris itu
+dari `.env` dan jalankan `docker compose up -d` lagi.
+
+## Kode member tidak seragam
+
+`scripts/member-codes.js` memisahkan kode yang aman dirapikan otomatis
+(huruf kecil/spasi saja, tidak bertabrakan) dari yang perlu keputusan
+(kode dipakai beberapa member, atau ada tambahan " NEW"/"( BARU )").
+Bawaannya hanya membaca; lihat cara pakai di kepala skripnya.
+
 ## Domain `terrabot.service.cstyle.cloud`
 
 Nama lama `service.cstyle.cloud` tetap dilayani — aplikasi kasir yang sudah
