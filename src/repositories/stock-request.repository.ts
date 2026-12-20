@@ -6,6 +6,7 @@ import {
 } from "../interfaces/stock-request.interface";
 import { StockRequestModel } from "../models/stock-request.model";
 import { monthFilter } from "../utils/period.helper";
+import { escapeRegex } from "../utils/regex.helper";
 
 /**
  * Semua akses database untuk permintaan transfer stok.
@@ -94,7 +95,7 @@ export class StockRequestRepository {
       const query = {
         $or: [...filter],
         ...this.periodFilter(data.month, data.year),
-        name: { $regex: RegExp(data.keyword, "i") },
+        name: { $regex: RegExp(escapeRegex(data.keyword), "i") },
       };
 
       const [rows, count] = await Promise.all([

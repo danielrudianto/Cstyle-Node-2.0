@@ -7,6 +7,7 @@ import {
 } from "../interfaces/delivery-slip.interface";
 import { DeliverySlipModel } from "../models/delivery-slip.model";
 import { monthFilter } from "../utils/period.helper";
+import { escapeRegex } from "../utils/regex.helper";
 
 /**
  * Semua akses database untuk surat jalan.
@@ -93,7 +94,7 @@ export class DeliverySlipRepository {
       const query = {
         $or: filter,
         ...this.periodFilter(data.month, data.year),
-        name: RegExp(data.keyword, "i"),
+        name: RegExp(escapeRegex(data.keyword), "i"),
       };
 
       const [rows, count] = await Promise.all([

@@ -5,6 +5,7 @@ import {
 } from "../interfaces/adjustment.interface";
 import { AdjustmentModel } from "../models/adjustment.model";
 import { monthFilter } from "../utils/period.helper";
+import { escapeRegex } from "../utils/regex.helper";
 
 /**
  * Semua akses database untuk penyesuaian stok.
@@ -64,7 +65,7 @@ export class AdjustmentRepository {
 
       const query = {
         $or: filter,
-        name: RegExp(data.keyword, "i"),
+        name: RegExp(escapeRegex(data.keyword), "i"),
         ...this.periodFilter(data.month, data.year),
       };
 

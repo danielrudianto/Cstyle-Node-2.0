@@ -10,6 +10,7 @@ import {
 } from "../interfaces/item.interface";
 import { ItemModel } from "../models/item.model";
 import { localDayStart } from "../utils/period.helper";
+import { escapeRegex } from "../utils/regex.helper";
 
 /**
  * Semua akses database untuk barang.
@@ -22,7 +23,7 @@ import { localDayStart } from "../utils/period.helper";
  *      referensi ke koleksi lain. Akibatnya kedua cabang mengembalikan bentuk
  *      dokumen yang BERBEDA: yang satu terpangkas, yang satu utuh.
  *
- *   2. Kata kunci pencarian dirangkai langsung menjadi RegExp tanpa escape,
+ *   2. [DITUTUP Des 2026: utils/regex.helper.ts] Kata kunci pencarian dirangkai langsung menjadi RegExp tanpa escape,
  *      jadi karakter khusus mengubah arti query. Pola seperti "(a+)+" membuat
  *      MongoDB menelusuri balik tanpa henti.
  *
@@ -57,8 +58,8 @@ export class ItemRepository {
     const filter: any = {
       isDelete: false,
       $or: [
-        { reference: { $regex: RegExp(keyword, "i") } },
-        { description: { $regex: RegExp(keyword, "i") } },
+        { reference: { $regex: RegExp(escapeRegex(keyword), "i") } },
+        { description: { $regex: RegExp(escapeRegex(keyword), "i") } },
       ],
     };
 

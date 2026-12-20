@@ -8,6 +8,7 @@ import {
 } from "../interfaces/bill.interface";
 import { BillModel } from "../models/bill.model";
 import { localDayStart, monthFilter } from "../utils/period.helper";
+import { escapeRegex } from "../utils/regex.helper";
 
 /**
  * Semua akses database untuk nota kasir.
@@ -98,7 +99,7 @@ export class BillRepository {
   async fetch(data: IBillFetch): Promise<{ data: BillModel[]; count: number }> {
     try {
       const filter: any = {
-        name: RegExp(data.keyword, "i"),
+        name: RegExp(escapeRegex(data.keyword), "i"),
         /* Klien mengirim bulan gaya JavaScript, 0 - 11. */
         ...this.periodFilter(data.month + 1, data.year),
       };

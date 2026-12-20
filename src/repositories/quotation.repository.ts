@@ -7,6 +7,7 @@ import {
 } from "../interfaces/quotation.interface";
 import { QuotationModel } from "../models/quotation.model";
 import { monthFilter } from "../utils/period.helper";
+import { escapeRegex } from "../utils/regex.helper";
 
 /**
  * Semua akses database untuk penawaran.
@@ -84,7 +85,7 @@ export class QuotationRepository {
   ): Promise<{ data: QuotationModel[]; count: number }> {
     try {
       const filter = {
-        name: { $regex: new RegExp(data.keyword, "i") },
+        name: { $regex: new RegExp(escapeRegex(data.keyword), "i") },
         $or: this.statusFilter(data.status),
         ...monthFilter("date", data.month, data.year),
       };

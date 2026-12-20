@@ -2,6 +2,7 @@ import { Connection } from "mongoose";
 import { IFetch } from "../interfaces/fetch.interface";
 import { IUser, IUserSales } from "../interfaces/user.interface";
 import { UserModel } from "../models/user.model";
+import { escapeRegex } from "../utils/regex.helper";
 
 /**
  * Semua akses database untuk pengguna.
@@ -9,7 +10,7 @@ import { UserModel } from "../models/user.model";
  * Query dipindahkan APA ADANYA dari models/user.model.ts dan
  * models/user-sales.model.ts. Cacat yang diketahui dan sengaja dipertahankan:
  *
- *   - fetch() dan fetchAutocompleteSales() menyusun RegExp langsung dari kata
+ *   - [DITUTUP Des 2026: utils/regex.helper.ts] fetch() dan fetchAutocompleteSales() menyusun RegExp langsung dari kata
  *     kunci pengguna tanpa escape.
  *   - fetch() tidak menyaring pengguna yang sudah dinonaktifkan, jadi daftar
  *     yang dikembalikan ikut memuat pengguna yang dihapus.
@@ -89,9 +90,9 @@ export class UserRepository {
     try {
       const filter = {
         $or: [
-          { username: RegExp(data.keyword, "i") },
-          { code: RegExp(data.keyword, "i") },
-          { name: RegExp(data.keyword, "i") },
+          { username: RegExp(escapeRegex(data.keyword), "i") },
+          { code: RegExp(escapeRegex(data.keyword), "i") },
+          { name: RegExp(escapeRegex(data.keyword), "i") },
         ],
       };
 
@@ -215,7 +216,7 @@ export class UserRepository {
     const users = await this.collection.find({
       isActive: true,
       accessLevel: 2,
-      name: { $regex: new RegExp(keyword, "i") },
+      name: { $regex: new RegExp(escapeRegex(keyword), "i") },
     });
 
     return users.map((x) => ({

@@ -1,7 +1,4 @@
 import { Router } from "express";
-import fs from "fs";
-import multer from "multer";
-import path from "path";
 import ItemController from "../controllers/item.controller";
 import AccessInterceptor from "../interceptors/access.interceptor";
 import AuthInterceptor from "../interceptors/auth.interceptor";
@@ -16,6 +13,7 @@ import {
   updateItemPriceSchema,
 } from "../schemas/item.schema";
 import { conn } from "../utils/database.helper";
+import { itemImages } from "../utils/upload.helper";
 import { validate } from "../utils/validate.helper";
 
 const router = Router();
@@ -27,31 +25,7 @@ const itemController = new ItemController(
   new StoreRepository(conn)
 );
 
-/**
- * Penyimpanan berkas unggahan.
- *
- * PERINGATAN: nama berkas diambil dari `file.originalname`, yaitu nama yang
- * dikirim klien, dan dipakai apa adanya. Multer memang tidak membersihkannya.
- * Nama yang memuat "../" akan menulis berkas di luar folder "upload". Cacat
- * ini SUDAH ADA dan dipertahankan supaya refactor ini tidak mencampur
- * perubahan perilaku — tapi ia perlu ditutup segera dengan membuat nama
- * berkas sendiri, bukan memakai kiriman klien.
- *
- * Tidak ada fileFilter dan tidak ada batas ukuran, jadi jenis berkas apa pun
- * dengan ukuran berapa pun diterima.
- */
-const uploadOptions = multer.diskStorage({
-  destination: "upload",
-  filename: (req, file, cb) => {
-    if (fs.existsSync(path.join("upload", file.originalname))) {
-      cb(new Error("File already exists"), file.originalname);
-    } else {
-      cb(null, file.originalname);
-    }
-  },
-});
-
-const upload = multer({ storage: uploadOptions });
+/* Unggahan gambar barang: lihat utils/upload.helper.ts (daftar putih jenis, batas ukuran, nama dari server). */
 
 router.post(
   "/price",
@@ -76,14 +50,7 @@ router.post("/selector/v2", itemController.fetchByBranch);
 router.post(
   "/v2",
   AccessInterceptor.administratorRequired,
-  upload.array("images", 8),
-  (req, res, next) => {
-    req.body.images =
-      req.files == undefined
-        ? []
-        : (req.files as any[]).map((file) => `upload/${file.originalname}`);
-    next();
-  },
+  itemImages,
   AuthInterceptor.intercept,
   itemController.create
 );
@@ -105,19 +72,7 @@ router.put(
 router.put(
   "/v2",
   AccessInterceptor.administratorRequired,
-  (req, res, next) => {
-    upload.array("images", 8)(req, res, (err) => {
-      if (err) {
-        return res.status(400).send(err.message);
-      }
-
-      req.body.images =
-        req.files == undefined || req.files == null
-          ? []
-          : (req.files as any[]).map((file) => `upload/${file.originalname}`);
-      next();
-    });
-  },
+  itemImages,
   itemController.update
 );
 

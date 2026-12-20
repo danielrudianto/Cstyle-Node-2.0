@@ -3,6 +3,7 @@ import { ErrorList } from "../constants/error-list.constant";
 import { IFetch } from "../interfaces/fetch.interface";
 import { IStore, IStoreUpdateCheck } from "../interfaces/store.interface";
 import { StoreModel } from "../models/store.model";
+import { escapeRegex } from "../utils/regex.helper";
 
 /**
  * Semua akses database untuk toko.
@@ -15,7 +16,7 @@ import { StoreModel } from "../models/store.model";
  *     fetchAutocomplete() yang menyaringnya.
  *   - fetchByCode() MELEMPAR galat kalau toko tidak ditemukan, bukan
  *     mengembalikan null. Pemanggilnya mengandalkan itu.
- *   - Kata kunci pencarian dirangkai menjadi RegExp tanpa escape.
+ *   - [DITUTUP Des 2026: utils/regex.helper.ts] Kata kunci pencarian dirangkai menjadi RegExp tanpa escape.
  */
 export class StoreRepository {
   private conn: Connection;
@@ -70,10 +71,10 @@ export class StoreRepository {
     try {
       const filter = {
         $or: [
-          { name: { $regex: new RegExp(data.keyword, "i") } },
-          { prefix: { $regex: new RegExp(data.keyword, "i") } },
-          { phoneNumber: { $regex: new RegExp(data.keyword, "i") } },
-          { address: { $regex: new RegExp(data.keyword, "i") } },
+          { name: { $regex: new RegExp(escapeRegex(data.keyword), "i") } },
+          { prefix: { $regex: new RegExp(escapeRegex(data.keyword), "i") } },
+          { phoneNumber: { $regex: new RegExp(escapeRegex(data.keyword), "i") } },
+          { address: { $regex: new RegExp(escapeRegex(data.keyword), "i") } },
         ],
       };
 
@@ -135,7 +136,7 @@ export class StoreRepository {
 
   async fetchAutocomplete(keyword: string): Promise<StoreModel[]> {
     const rows = await this.collection.find({
-      name: { $regex: new RegExp(keyword, "i") },
+      name: { $regex: new RegExp(escapeRegex(keyword), "i") },
       isActive: true,
     });
 

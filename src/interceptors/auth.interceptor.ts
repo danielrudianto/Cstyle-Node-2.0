@@ -96,9 +96,8 @@ class AuthInterceptor {
   /**
    * Menerima token JWT ATAU kode toko.
    *
-   * PERHATIAN: jalur token di sini TIDAK memeriksa cache Redis, berbeda dari
-   * intercept(). Jadi pengguna yang sudah dinonaktifkan masih bisa memakai
-   * token lamanya sampai token itu kedaluwarsa — sampai 8 jam.
+   * Jalur token memeriksa cache Redis seperti intercept() (sejak Des 2026;
+   * dulu tidak, sehingga pengguna nonaktif masih bisa masuk sampai 8 jam).
    */
   static anyIntercept = async (
     req: Request,
@@ -120,9 +119,27 @@ class AuthInterceptor {
         );
 
         req.body.userID = (decoded as any).id;
-        return next();
       } catch (error) {
         return res.status(401).send("Token already expired.");
+      }
+
+      /*
+        Sama dengan intercept(): status pengguna dicocokkan ke cache Redis.
+        Dulu jalur ini tidak memeriksanya, jadi pengguna yang sudah
+        dinonaktifkan masih bisa memakai tokennya sampai 8 jam (Des 2026).
+      */
+      try {
+        const user = await redisClient.get(`users:${req.body.userID}`);
+        if (!user) {
+          return res.status(401).send("Token unrecognized.");
+        }
+        if (JSON.parse(user).isActive == false) {
+          return res.status(401).send("User is inactive.");
+        }
+        return next();
+      } catch (error) {
+        console.error(`[error]: Error on reading user cache: ${error}`);
+        return res.status(500).send("Internal server error");
       }
     }
 

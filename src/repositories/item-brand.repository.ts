@@ -2,6 +2,7 @@ import { Connection } from "mongoose";
 import { IFetch } from "../interfaces/fetch.interface";
 import { IItemBrand } from "../interfaces/item-brand.interface";
 import { ItemBrandModel } from "../models/item-brand.model";
+import { escapeRegex } from "../utils/regex.helper";
 
 /**
  * Semua akses database untuk merek barang.
@@ -97,7 +98,7 @@ export class ItemBrandRepository {
     try {
       const filter = {
         isDelete: false,
-        name: { $regex: new RegExp(data.keyword, "i") },
+        name: { $regex: new RegExp(escapeRegex(data.keyword), "i") },
       };
 
       const [rows, count] = await Promise.all([
@@ -143,7 +144,7 @@ export class ItemBrandRepository {
             ? { isDelete: false }
             : {
                 isDelete: false,
-                name: { $regex: new RegExp(keyword, "i") },
+                name: { $regex: new RegExp(escapeRegex(keyword), "i") },
               }
         )
         .limit(5)

@@ -2,6 +2,7 @@ import { Connection } from "mongoose";
 import { IFetch } from "../interfaces/fetch.interface";
 import { IItemType } from "../interfaces/item-type.interface";
 import { ItemTypeModel } from "../models/item-type.model";
+import { escapeRegex } from "../utils/regex.helper";
 
 /**
  * Semua akses database untuk jenis barang.
@@ -91,8 +92,8 @@ export class ItemTypeRepository {
       const filter = {
         isDelete: false,
         $or: [
-          { name: { $regex: new RegExp(data.keyword, "i") } },
-          { description: { $regex: new RegExp(data.keyword, "i") } },
+          { name: { $regex: new RegExp(escapeRegex(data.keyword), "i") } },
+          { description: { $regex: new RegExp(escapeRegex(data.keyword), "i") } },
         ],
       };
 
@@ -124,7 +125,7 @@ export class ItemTypeRepository {
             ? { isDelete: false }
             : {
                 isDelete: false,
-                name: { $regex: new RegExp(keyword, "i") },
+                name: { $regex: new RegExp(escapeRegex(keyword), "i") },
               }
         )
         .limit(5)

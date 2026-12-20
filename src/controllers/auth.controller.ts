@@ -4,7 +4,14 @@ import JWT from "jsonwebtoken";
 import { ErrorList } from "../constants/error-list.constant";
 import { LoggerType } from "../interfaces/logger.interface";
 import { UserRepository } from "../repositories/user.repository";
+import { redisClient } from "../app";
+import { callerIp } from "../utils/cashier-auth-observe.helper";
 import LoggerHelper from "../utils/logger.helper";
+import {
+  clearLoginFailures,
+  isLoginBlocked,
+  recordLoginFailure,
+} from "../utils/login-guard.helper";
 
 /**
  * Lapisan HTTP untuk autentikasi.
@@ -27,6 +34,12 @@ export class AuthController {
 
   login = async (req: Request, res: Response) => {
     try {
+      /* Batas percobaan gagal: lihat utils/login-guard.helper.ts. */
+      const ip = callerIp(req);
+      if (await isLoginBlocked(redisClient as any, ip, req.body.username)) {
+        return res.status(429).send(ErrorList["TOO_MANY_LOGIN_ATTEMPTS"]);
+      }
+
       const user = await this.userRepository.fetchByUsername(req.body.username);
 
       /*
@@ -34,6 +47,7 @@ export class AuthController {
         supaya balasan tidak bisa dipakai menebak username mana yang terdaftar.
       */
       if (user == null || !user.isActive) {
+        await recordLoginFailure(redisClient as any, ip, req.body.username);
         return res.status(404).send(ErrorList["LOGIN_ERROR"]);
       }
 
@@ -46,8 +60,11 @@ export class AuthController {
       */
       const valid = await compare(req.body.password, user.password as string);
       if (!valid) {
+        await recordLoginFailure(redisClient as any, ip, req.body.username);
         return res.status(404).send(ErrorList["LOGIN_ERROR"]);
       }
+
+      await clearLoginFailures(redisClient as any, ip, req.body.username);
 
       return res.status(200).send({
         id: user._id,

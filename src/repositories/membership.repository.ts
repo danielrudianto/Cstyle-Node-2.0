@@ -9,6 +9,7 @@ import {
   MembershipModel,
   MembershipPointModel,
 } from "../models/membership.model";
+import { escapeRegex } from "../utils/regex.helper";
 
 /**
  * Semua akses database untuk keanggotaan dan kurs poinnya.
@@ -100,9 +101,9 @@ export class MembershipRepository {
     try {
       const filter = {
         $or: [
-          { name: { $regex: data.keyword, $options: "i" } },
-          { code: { $regex: data.keyword, $options: "i" } },
-          { nationality: { $regex: data.keyword, $options: "i" } },
+          { name: { $regex: escapeRegex(data.keyword), $options: "i" } },
+          { code: { $regex: escapeRegex(data.keyword), $options: "i" } },
+          { nationality: { $regex: escapeRegex(data.keyword), $options: "i" } },
         ],
       };
 

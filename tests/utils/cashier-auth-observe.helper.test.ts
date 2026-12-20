@@ -76,7 +76,7 @@ describe("observeCashierAuth", () => {
       enforce: () => false,
       log: (_t, m) => logs.push(m),
     });
-    const r = await run(mw, { "x-forwarded-for": "1.2.3.4, 10.0.0.1", "user-agent": "Dart/3.4" });
+    const r = await run(mw, { "x-real-ip": "1.2.3.4", "x-forwarded-for": "6.6.6.6, 1.2.3.4", "user-agent": "Dart/3.4" });
     expect(r.passed).toBe(true);
     expect(r.code).toBe(0);
     expect(logs[0]).toContain("tanpa kredensial");

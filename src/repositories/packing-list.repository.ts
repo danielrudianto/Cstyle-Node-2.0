@@ -6,6 +6,7 @@ import {
 } from "../interfaces/packing-list.interface";
 import { PackingListModel } from "../models/packing-list.model";
 import { monthFilter } from "../utils/period.helper";
+import { escapeRegex } from "../utils/regex.helper";
 
 /**
  * Semua akses database untuk packing list.
@@ -68,7 +69,7 @@ export class PackingListRepository {
 
       const filter = {
         $or: filters,
-        name: { $regex: data.keyword, $options: "i" },
+        name: { $regex: escapeRegex(data.keyword), $options: "i" },
         ...this.periodFilter(data.month, data.year),
       };
 

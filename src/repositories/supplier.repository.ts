@@ -5,10 +5,12 @@ import {
   ISupplierNameCheck,
 } from "../interfaces/supplier.interface";
 import { SupplierModel } from "../models/supplier.model";
+import { escapeRegex } from "../utils/regex.helper";
 
 /**
  * Semua akses database untuk pemasok.
  *
+ * [DITUTUP Des 2026: utils/regex.helper.ts]
  * Query dipindahkan apa adanya dari models/supplier.model.ts. Satu cacat yang
  * dipertahankan: kata kunci pencarian dipakai langsung sebagai `$regex` tanpa
  * di-escape, jadi karakter khusus mengubah arti query.
@@ -67,10 +69,10 @@ export class SupplierRepository {
       const filter = {
         isDelete: false,
         $or: [
-          { name: { $regex: data.keyword, $options: "i" } },
-          { address: { $regex: data.keyword, $options: "i" } },
-          { phoneNumber: { $regex: data.keyword, $options: "i" } },
-          { npwp: { $regex: data.keyword, $options: "i" } },
+          { name: { $regex: escapeRegex(data.keyword), $options: "i" } },
+          { address: { $regex: escapeRegex(data.keyword), $options: "i" } },
+          { phoneNumber: { $regex: escapeRegex(data.keyword), $options: "i" } },
+          { npwp: { $regex: escapeRegex(data.keyword), $options: "i" } },
         ],
       };
 
@@ -101,7 +103,7 @@ export class SupplierRepository {
   async fetchAutocomplete(keyword: string): Promise<SupplierModel[]> {
     const rows = await this.collection
       .find({
-        name: { $regex: new RegExp(keyword, "i") },
+        name: { $regex: new RegExp(escapeRegex(keyword), "i") },
         isDelete: false,
       })
       .limit(5)

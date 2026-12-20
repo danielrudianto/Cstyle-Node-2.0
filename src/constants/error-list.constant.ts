@@ -209,6 +209,7 @@ export enum ErrorList {
   PRICE_INVALID = "Price is invalid",
   PRICE_NEGATIVE = "Price cannot be negative",
   ACCESS_DENIED = "Access denied",
+  TOO_MANY_LOGIN_ATTEMPTS = "Too many failed login attempts. Please try again in 15 minutes.",
 
   INVOICE_REQUIRED = "Invoice is required",
   INVOICE_ID_REQUIRED = "Invoice id is required",

@@ -41,12 +41,16 @@ router.get(
 router.get("/", userController.fetch);
 
 /*
-  PUT /user sengaja TANPA AccessInterceptor, sama seperti sebelumnya —
-  setiap pengguna yang sudah masuk bisa memanggilnya, termasuk mengubah
-  accessLevel miliknya sendiri. Ini cacat hak akses yang sudah ada dan
-  perbaikannya dikerjakan terpisah dari refactor ini.
+  PUT /user: dulu tanpa pemeriksaan hak akses, jadi siapa pun yang login bisa
+  mengubah pengguna lain atau menaikkan accessLevel dirinya. Ditutup Des 2026:
+  administrator boleh semua, selain itu hanya diri sendiri tanpa ganti level.
 */
-router.put("/", validate(updateUserSchema), userController.updateByID);
+router.put(
+  "/",
+  validate(updateUserSchema),
+  AccessInterceptor.userUpdateAllowed,
+  userController.updateByID
+);
 
 router.delete(
   "/:id",

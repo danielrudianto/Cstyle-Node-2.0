@@ -8,6 +8,7 @@ import { StockRepository } from "../repositories/stock.repository";
 import { StoreRepository } from "../repositories/store.repository";
 import LoggerHelper from "../utils/logger.helper";
 import { queue } from "../utils/queue.helper";
+import { isSafeFileName } from "../utils/upload.helper";
 
 /**
  * Lapisan HTTP untuk barang.
@@ -225,16 +226,17 @@ export class ItemController {
   /**
    * Menghapus satu berkas gambar milik satu barang.
    *
-   * PERINGATAN: nama berkas diambil langsung dari alamat permintaan lalu
-   * disambung ke "upload/" tanpa dibersihkan, sehingga alamat yang memuat
-   * "../" bisa menunjuk berkas di luar folder unggahan. Ini cacat keamanan
-   * yang SUDAH ADA dan sengaja tidak diperbaiki di sini supaya refactor ini
-   * tidak mencampur perubahan perilaku — tapi ia perlu ditutup segera, dan
-   * perbaikannya adalah memvalidasi nama berkas, bukan memindahkannya.
+   * Nama berkas datang dari alamat permintaan. Dulu disambung ke "upload/"
+   * tanpa diperiksa, jadi "..%2F..%2Fx" bisa menghapus berkas di luar folder
+   * unggahan. Ditutup Des 2026: isSafeFileName() (utils/upload.helper.ts).
    */
   deleteImage = async (req: Request, res: Response) => {
     const fileName = req.params.name;
     const itemID = req.params.id;
+
+    if (!isSafeFileName(fileName)) {
+      return res.status(404).send(ErrorList["ITEM_NOT_FOUND"]);
+    }
 
     if (!fs.existsSync(`upload/${fileName}`)) {
       return res.status(404).send(ErrorList["ITEM_NOT_FOUND"]);

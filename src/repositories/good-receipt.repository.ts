@@ -6,6 +6,7 @@ import {
 } from "../interfaces/good-receipt.interface";
 import { GoodReceiptModel } from "../models/good-receipt.model";
 import { monthFilter } from "../utils/period.helper";
+import { escapeRegex } from "../utils/regex.helper";
 
 /**
  * Semua akses database untuk penerimaan barang.
@@ -96,7 +97,7 @@ export class GoodReceiptRepository {
       }
 
       const filter = {
-        name: { $regex: new RegExp(data.keyword, "i") },
+        name: { $regex: new RegExp(escapeRegex(data.keyword), "i") },
         $or: filters,
         ...this.periodFilter(data.month, data.year),
       };

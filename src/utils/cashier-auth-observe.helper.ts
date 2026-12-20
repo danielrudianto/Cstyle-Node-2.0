@@ -76,10 +76,17 @@ export async function identifyCaller(req: Request, checks: CallerChecks): Promis
   }
 }
 
+/*
+  X-Real-IP lebih dulu: nginx mengisinya dengan $remote_addr (alamat yang
+  benar-benar tersambung). Elemen pertama X-Forwarded-For bisa dikarang
+  klien, karena nginx hanya MENAMBAHKAN alamatnya di belakang.
+*/
 export function callerIp(req: Request): string {
+  const real = header(req, "x-real-ip");
+  if (real) return real;
   const fwd = header(req, "x-forwarded-for");
-  if (fwd) return fwd.split(",")[0].trim();
-  return header(req, "x-real-ip") || req.socket?.remoteAddress || "?";
+  if (fwd) return fwd.split(",").pop()!.trim();
+  return req.socket?.remoteAddress || "?";
 }
 
 export const NONE_LOG_LIMIT_PER_HOUR = 20;
