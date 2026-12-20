@@ -20,7 +20,7 @@
     "@ptkdev/logger": "^1.8.0",
     "async-lock": "^1.4.1",
     "bcrypt": "^6.0.0",
-    "bullmq": "^5.8.3",
+    "bullmq": "^5.81.6",
     "compression": "^1.8.2",
     "cors": "^2.8.6",
     "dotenv": "^16.4.5",
@@ -31,7 +31,7 @@
     "moment": "^2.31.0",
     "mongoose": "^8.24.15",
     "multer": "^1.4.5-lts.1",
-    "redis": "^4.6.14",
+    "redis": "^5.12.5",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -50,5 +50,10 @@
     "ts-jest": "^29.4.12",
     "tsx": "^4.23.13",
     "typescript": "^6.0.3"
+  },
+  "overrides": {
+    "bullmq": {
+      "semver": "^7.8.6"
+    }
   }
 }
