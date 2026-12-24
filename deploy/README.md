@@ -164,9 +164,10 @@ sudo journalctl -u cstyle-worker -n 100       # seratus baris terakhir
 sudo journalctl -u cstyle-api --since '10 min ago'
 ```
 
-Aplikasi juga menulis ke `logs/debug.log` dan `logs/error.log` lewat
-`@ptkdev/logger`, tetapi jurnal systemd lebih dapat diandalkan: ia menangkap
-juga galat yang terjadi sebelum logger sempat menyala.
+Sejak 24 Des 2026 aplikasi TIDAK lagi menulis `logs/debug.log` /
+`logs/error.log`: pemutaran file itu (di 10 MB) membuat API mati berulang
+(EACCES). Semua log ada di jurnal: `journalctl -t cstyle-api` /
+`-t cstyle-worker`. Folder `logs/` dan mount-nya boleh tetap ada, kosong.
 
 ## Kalau layanan gagal menyala
 
